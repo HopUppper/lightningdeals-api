@@ -29,7 +29,7 @@ import {
 } from '../utils/modelCatalogUtils';
 import type { PlanCategory } from '../context/PlansContext';
 
-type SortOption = 'name_asc' | 'name_desc' | 'context_desc' | 'price_asc';
+type SortOption = 'default' | 'name_asc' | 'name_desc' | 'context_desc' | 'price_asc';
 
 const BILLING_FILTER_OPTIONS: { id: PlanCategory; label: string }[] = [
   { id: 'claude_max_rolling', label: '5-Hour Rolling Window' },
@@ -52,12 +52,12 @@ export const ModelCatalog: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [models, setModels] = useState<NormalizedModel[]>(() => normalizeModelsFromCatalog());
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvider, setSelectedProvider] = useState<string>('all');
   const [selectedCapability, setSelectedCapability] = useState<string>('all');
   const [selectedPlanType, setSelectedPlanType] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<SortOption>('name_asc');
+  const [sortBy, setSortBy] = useState<SortOption>('default');
 
   const [collapsedProviders, setCollapsedProviders] = useState<Record<string, boolean>>({});
   const [expandedShowAll, setExpandedShowAll] = useState<Record<string, boolean>>({});
@@ -76,7 +76,7 @@ export const ModelCatalog: React.FC = () => {
         }
       }
     } catch {
-      // Fallback to verified repertoire already seeded
+      // Exact 71-model repertoire remains active
     } finally {
       setLoading(false);
     }
@@ -86,7 +86,6 @@ export const ModelCatalog: React.FC = () => {
     fetchCatalog();
   }, []);
 
-  // Support direct link ?model=<modelId>
   useEffect(() => {
     const paramModel = searchParams.get('model');
     if (paramModel && models.length > 0) {
@@ -147,17 +146,16 @@ export const ModelCatalog: React.FC = () => {
       return true;
     });
 
-    list.sort((a, b) => {
-      if (sortBy === 'name_asc') return a.display_name.localeCompare(b.display_name);
-      if (sortBy === 'name_desc') return b.display_name.localeCompare(a.display_name);
-      if (sortBy === 'context_desc') return b.context_window - a.context_window;
-      if (sortBy === 'price_asc') {
+    if (sortBy === 'name_asc') list.sort((a, b) => a.display_name.localeCompare(b.display_name));
+    else if (sortBy === 'name_desc') list.sort((a, b) => b.display_name.localeCompare(a.display_name));
+    else if (sortBy === 'context_desc') list.sort((a, b) => (b.context_window ?? 0) - (a.context_window ?? 0));
+    else if (sortBy === 'price_asc') {
+      list.sort((a, b) => {
         const pa = a.customer_pricing.input_price_per_1m ?? Number.MAX_SAFE_INTEGER;
         const pb = b.customer_pricing.input_price_per_1m ?? Number.MAX_SAFE_INTEGER;
         return pa - pb;
-      }
-      return 0;
-    });
+      });
+    }
 
     return list;
   }, [models, searchQuery, selectedProvider, selectedCapability, selectedPlanType, sortBy]);
@@ -205,23 +203,36 @@ export const ModelCatalog: React.FC = () => {
     setSelectedProvider('all');
     setSelectedCapability('all');
     setSelectedPlanType('all');
-    setSortBy('name_asc');
+    setSortBy('default');
+  };
+
+  const formatRate = (val: number | null | undefined) => {
+    if (val === null || val === undefined) return null;
+    if (val === 0) return '$0';
+    return `$${val}`;
+  };
+
+  const formatContext = (ctx: number | null | undefined) => {
+    if (!ctx) return '—';
+    if (ctx >= 1000000) return `${(ctx / 1000000).toFixed(ctx % 1000000 === 0 ? 0 : 2)}M`;
+    if (ctx >= 1000) return `${Math.round(ctx / 1000)}k`;
+    return ctx.toLocaleString();
   };
 
   return (
     <div className="space-y-8">
-      {/* Search, Filter & Sort Controls */}
-      <div className="rounded-2xl border-2 border-[#18181B] bg-white p-4 sm:p-6 shadow-[4px_4px_0_0_#18181B] space-y-4">
+      {/* Search, Filter & Provider Pill Bar */}
+      <div className="rounded-2xl border-2 border-[#18181B] bg-white p-4 sm:p-6 shadow-[4px_4px_0_0_#18181B] space-y-5">
         <div className="flex flex-col md:flex-row gap-3">
-          {/* Search Input */}
+          {/* Search */}
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by model name or API model ID (e.g. claude-opus-5.5, gpt-4o)..."
-              className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#FAF9F7] border-2 border-zinc-200 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
+              placeholder="Search by model name or API model ID (e.g. claude-opus-5-5, gpt-6-luna)..."
+              className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#FAF9F7] border border-zinc-300 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
             />
             {searchQuery && (
               <button
@@ -237,7 +248,7 @@ export const ModelCatalog: React.FC = () => {
 
           {/* Sort & Refresh */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-zinc-200 bg-[#FAF9F7]">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-300 bg-[#FAF9F7]">
               <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500" />
               <select
                 value={sortBy}
@@ -245,6 +256,7 @@ export const ModelCatalog: React.FC = () => {
                 className="bg-transparent text-xs font-semibold text-[#18181B] focus:outline-none cursor-pointer"
                 aria-label="Sort models"
               >
+                <option value="default">Sort: Catalog Order</option>
                 <option value="name_asc">Sort: Name (A–Z)</option>
                 <option value="name_desc">Sort: Name (Z–A)</option>
                 <option value="context_desc">Sort: Largest Context</option>
@@ -256,7 +268,7 @@ export const ModelCatalog: React.FC = () => {
               type="button"
               onClick={fetchCatalog}
               disabled={loading}
-              className="px-3.5 py-2.5 rounded-xl border-2 border-zinc-200 bg-white hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -264,32 +276,42 @@ export const ModelCatalog: React.FC = () => {
           </div>
         </div>
 
-        {/* Filter Pills: Provider, Capability, Plan Type */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-zinc-200">
-          {/* Provider Filter */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 block">
-              Provider Family
-            </label>
-            <select
-              value={selectedProvider}
-              onChange={(e) => setSelectedProvider(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-200 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9]"
-            >
-              <option value="all">All Providers ({models.length})</option>
-              {PROVIDER_SECTIONS.map((sec) => {
-                const count = models.filter((m) => m.category_key === sec.key).length;
-                if (count === 0) return null;
-                return (
-                  <option key={sec.key} value={sec.key}>
-                    {sec.name} ({count})
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+        {/* Provider Quick-Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setSelectedProvider('all')}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+              selectedProvider === 'all'
+                ? 'bg-[#18181B] text-white border-[#18181B]'
+                : 'bg-[#FAF9F7] text-[#52525B] border-zinc-200 hover:border-zinc-400 hover:text-[#18181B]'
+            }`}
+          >
+            All ({models.length})
+          </button>
+          {PROVIDER_SECTIONS.map((sec) => {
+            const count = models.filter((m) => m.category_key === sec.key).length;
+            if (count === 0) return null;
+            const active = selectedProvider === sec.key;
+            return (
+              <button
+                key={sec.key}
+                type="button"
+                onClick={() => setSelectedProvider(active ? 'all' : sec.key)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#6D28D9] text-white border-[#18181B]'
+                    : 'bg-[#FAF9F7] text-[#52525B] border-zinc-200 hover:border-zinc-400 hover:text-[#18181B]'
+                }`}
+              >
+                {sec.name} ({count})
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Capability Filter */}
+        {/* Capability & Plan Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-zinc-200">
           <div className="space-y-1">
             <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 block">
               Capability
@@ -308,7 +330,6 @@ export const ModelCatalog: React.FC = () => {
             </select>
           </div>
 
-          {/* Billing / Plan Compatibility Filter */}
           <div className="space-y-1">
             <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 block">
               Supported Plan Type
@@ -331,8 +352,8 @@ export const ModelCatalog: React.FC = () => {
         {/* Summary Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-100 text-xs text-[#52525B]">
           <span>
-            Showing <strong className="text-[#18181B]">{filteredModels.length}</strong> models across{' '}
-            <strong className="text-[#18181B]">{groupedSections.length}</strong> providers
+            Showing <strong className="text-[#18181B]">{filteredModels.length}</strong> unique models across{' '}
+            <strong className="text-[#18181B]">{groupedSections.length}</strong> sections
           </span>
           <div className="flex items-center gap-3">
             {(searchQuery || selectedProvider !== 'all' || selectedCapability !== 'all' || selectedPlanType !== 'all') && (
@@ -362,7 +383,7 @@ export const ModelCatalog: React.FC = () => {
         </div>
       </div>
 
-      {/* Multi-Model Selection Tray (Part 3: Connects /models to /pricing) */}
+      {/* Multi-Model Selection Tray */}
       {selectedModelIds.length > 0 && (
         <div className="rounded-2xl border-2 border-[#18181B] bg-[#F5F3FF] p-4 sm:p-5 shadow-[4px_4px_0_0_#18181B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -402,12 +423,8 @@ export const ModelCatalog: React.FC = () => {
       {groupedSections.length === 0 ? (
         <div className="rounded-2xl border-2 border-[#18181B] bg-white p-12 text-center space-y-3 shadow-[4px_4px_0_0_#18181B]">
           <p className="font-display text-xl font-extrabold text-[#18181B]">No matching models found</p>
-          <p className="text-sm text-[#52525B]">Try adjusting your search query or clearing active capability/plan filters.</p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="ax-pill-accent px-5 py-2.5 text-sm"
-          >
+          <p className="text-sm text-[#52525B]">Try adjusting your search query or clearing active filters.</p>
+          <button type="button" onClick={resetFilters} className="ax-pill-accent px-5 py-2.5 text-sm">
             Reset Filters
           </button>
         </div>
@@ -423,18 +440,18 @@ export const ModelCatalog: React.FC = () => {
               <section
                 key={section.key}
                 id={`provider-${section.key}`}
-                className="rounded-3xl border-2 border-[#18181B] bg-white shadow-[4px_4px_0_0_#18181B] overflow-hidden"
+                className="rounded-2xl border-2 border-[#18181B] bg-white shadow-[4px_4px_0_0_#18181B] overflow-hidden"
               >
-                {/* Provider Section Header */}
+                {/* Provider Header */}
                 <button
                   type="button"
                   onClick={() => toggleProviderCollapse(section.key)}
                   aria-expanded={!isCollapsed}
-                  className="w-full px-5 sm:px-6 py-4 sm:py-5 bg-[#FAF9F7] border-b-2 border-[#18181B]/10 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#F3F2EF] transition-colors"
+                  className="w-full px-5 sm:px-6 py-4 bg-[#FAF9F7] border-b border-zinc-200 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#F3F2EF] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#18181B] flex items-center justify-center text-[#6D28D9] shrink-0">
-                      <Cpu className="w-5 h-5" />
+                    <div className="w-9 h-9 rounded-xl bg-white border border-zinc-300 flex items-center justify-center text-[#6D28D9] shrink-0">
+                      <Cpu className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -453,30 +470,35 @@ export const ModelCatalog: React.FC = () => {
                   </div>
                 </button>
 
-                {/* Provider Models Grid */}
+                {/* Models Grid */}
                 {!isCollapsed && (
                   <div className="p-5 sm:p-6 space-y-5">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                       {visibleModels.map((model) => {
                         const isSelected = selectedModelIds.includes(model.model_id);
+                        const inRate = formatRate(model.customer_pricing.input_price_per_1m);
+                        const outRate = formatRate(model.customer_pricing.output_price_per_1m);
+                        const visibleCaps = model.capability_badges.slice(0, 4);
+                        const extraCaps = model.capability_badges.length - visibleCaps.length;
+
                         return (
                           <article
                             key={model.model_id}
                             onClick={() => openDetailModal(model)}
-                            className={`rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all hover:-translate-y-0.5 ${
+                            className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all hover:-translate-y-0.5 ${
                               isSelected
-                                ? 'border-[#6D28D9] bg-[#F5F3FF]/40 shadow-[4px_4px_0_0_#6D28D9]'
-                                : 'border-[#18181B]/80 bg-white shadow-[3px_3px_0_0_#18181B] hover:border-[#18181B]'
+                                ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/40 shadow-[3px_3px_0_0_#6D28D9]'
+                                : 'border-zinc-200 bg-white shadow-xs hover:border-[#18181B] hover:shadow-[3px_3px_0_0_#18181B]'
                             }`}
                           >
                             <div className="space-y-3">
-                              {/* Top Row: Name + Checkbox */}
+                              {/* Top Row */}
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                   <h3 className="font-display text-base sm:text-lg font-extrabold text-[#18181B] truncate">
                                     {model.display_name}
                                   </h3>
-                                  <p className="text-[11px] font-semibold text-[#52525B]">
+                                  <p className="text-[11px] font-medium text-[#52525B]">
                                     {model.provider}
                                   </p>
                                 </div>
@@ -516,94 +538,89 @@ export const ModelCatalog: React.FC = () => {
                                 </button>
                               </div>
 
-                              {/* Context Window */}
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-[#52525B]">Context window</span>
-                                <span className="font-mono font-bold text-[#18181B]">
-                                  {model.context_window.toLocaleString()} tokens
-                                </span>
-                              </div>
+                              {/* Description */}
+                              <p className="text-xs text-[#52525B] line-clamp-2 leading-relaxed min-h-[2.25rem]">
+                                {model.description}
+                              </p>
 
-                              {/* Verified Capabilities */}
+                              {/* Metrics Strip */}
+                              {model.customer_pricing.price_per_image ? (
+                                <div className="rounded-xl bg-[#FAF9F7] border border-zinc-200 px-3 py-2 flex items-center justify-between text-xs">
+                                  <span className="text-[#52525B]">Image rate</span>
+                                  <span className="font-mono font-bold text-[#18181B]">{model.customer_pricing.price_per_image}</span>
+                                </div>
+                              ) : model.customer_pricing.video_pricing ? (
+                                <div className="rounded-xl bg-[#FAF9F7] border border-zinc-200 px-3 py-2 text-[11px]">
+                                  <span className="text-[#52525B] block">Video rate</span>
+                                  <span className="font-mono font-bold text-[#18181B]">{model.customer_pricing.video_pricing}</span>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F7] border border-zinc-200 p-2.5 text-center">
+                                  <div>
+                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">Context</span>
+                                    <span className="font-mono text-xs font-bold text-[#18181B]">{formatContext(model.context_window)}</span>
+                                  </div>
+                                  <div className="border-x border-zinc-200">
+                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">In / 1M</span>
+                                    <span className="font-mono text-xs font-bold text-[#18181B]">{inRate ?? 'Plan'}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">Out / 1M</span>
+                                    <span className="font-mono text-xs font-bold text-[#18181B]">{outRate ?? 'Plan'}</span>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Capability Badges */}
                               <div className="flex flex-wrap gap-1.5">
-                                {model.capabilities.reasoning && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] border border-[#DDD6FE] text-[10px] font-semibold text-[#6D28D9]">
-                                    Reasoning
+                                {visibleCaps.map((cap) => (
+                                  <span
+                                    key={cap}
+                                    className="px-2 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[10px] font-semibold text-[#18181B]"
+                                  >
+                                    {cap}
                                   </span>
-                                )}
-                                {model.capabilities.tools && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[10px] font-semibold text-[#18181B]">
-                                    Tool calling
-                                  </span>
-                                )}
-                                {model.capabilities.vision && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[10px] font-semibold text-[#18181B]">
-                                    Image input
-                                  </span>
-                                )}
-                                {model.capabilities.structured_output && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[10px] font-semibold text-[#18181B]">
-                                    Structured output
-                                  </span>
-                                )}
-                                {model.capabilities.streaming && (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
-                                    Streaming
+                                ))}
+                                {extraCaps > 0 && (
+                                  <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] border border-[#DDD6FE] text-[10px] font-bold text-[#6D28D9]">
+                                    +{extraCaps} more
                                   </span>
                                 )}
                               </div>
                             </div>
 
-                            {/* Card Footer: Billing Compatibility + Pricing */}
-                            <div className="pt-3 border-t-2 border-dashed border-[#18181B]/15 space-y-2.5 text-xs">
-                              {model.customer_pricing.input_price_per_1m !== undefined &&
-                              model.customer_pricing.output_price_per_1m !== undefined ? (
-                                <div className="flex items-center justify-between font-mono text-[11px]">
-                                  <span className="text-[#52525B]">Rate ({model.customer_pricing.unit})</span>
-                                  <span className="font-bold text-[#18181B]">
-                                    ${model.customer_pricing.input_price_per_1m} in · ${model.customer_pricing.output_price_per_1m} out
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className="flex items-center justify-between text-[11px]">
-                                  <span className="text-[#52525B]">Billing</span>
-                                  <span className="font-semibold text-[#18181B]">Included in compatible plans</span>
-                                </div>
-                              )}
-
-                              <div className="flex flex-wrap gap-1">
-                                {model.supported_plan_types.map((pt) => (
-                                  <span
-                                    key={pt}
-                                    className="px-2 py-0.5 rounded bg-[#F3F2EF] text-[10px] font-medium text-[#52525B]"
-                                  >
-                                    {pt === 'claude_max_rolling'
-                                      ? '5h Rolling'
-                                      : pt === 'claude_openai_credits'
-                                      ? 'API Credits'
-                                      : pt === 'openai_tokens'
-                                      ? 'OpenAI Tokens'
-                                      : pt === 'claude_tokens'
-                                      ? 'Claude Tokens'
-                                      : 'Local Models Tokens'}
-                                  </span>
-                                ))}
-                              </div>
+                            {/* Card Footer: Plan Compatibility */}
+                            <div className="pt-3 border-t border-dashed border-zinc-200 flex flex-wrap gap-1">
+                              {model.supported_plan_types.map((pt) => (
+                                <span
+                                  key={pt}
+                                  className="px-2 py-0.5 rounded bg-[#F3F2EF] text-[10px] font-medium text-[#52525B]"
+                                >
+                                  {pt === 'claude_max_rolling'
+                                    ? '5h Rolling'
+                                    : pt === 'claude_openai_credits'
+                                    ? 'API Credits'
+                                    : pt === 'openai_tokens'
+                                    ? 'OpenAI Tokens'
+                                    : pt === 'claude_tokens'
+                                    ? 'Claude Tokens'
+                                    : 'Local Models Tokens'}
+                                </span>
+                              ))}
                             </div>
                           </article>
                         );
                       })}
                     </div>
 
-                    {/* Show All / Show Fewer Toggle */}
                     {hasMore && (
-                      <div className="pt-2">
+                      <div className="pt-1">
                         <button
                           type="button"
                           onClick={() =>
                             setExpandedShowAll((prev) => ({ ...prev, [section.key]: !showAll }))
                           }
-                          className="w-full py-2.5 rounded-xl border-2 border-[#18181B] bg-[#FAF9F7] hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] cursor-pointer transition-colors"
+                          className="w-full py-2.5 rounded-xl border border-zinc-300 bg-[#FAF9F7] hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] cursor-pointer transition-colors"
                         >
                           {showAll
                             ? `Show fewer models (${section.name})`
@@ -627,7 +644,7 @@ export const ModelCatalog: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl border-2 border-[#18181B] bg-white p-6 sm:p-8 shadow-[6px_6px_0_0_#18181B] max-h-[90vh] overflow-y-auto space-y-6"
+            className="w-full max-w-2xl rounded-2xl border-2 border-[#18181B] bg-white p-6 sm:p-8 shadow-[6px_6px_0_0_#18181B] max-h-[90vh] overflow-y-auto space-y-6"
           >
             <div className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4">
               <div className="space-y-1 min-w-0">
@@ -671,27 +688,45 @@ export const ModelCatalog: React.FC = () => {
 
             {/* Specs & Pricing */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200">
-                <span className="text-[10px] font-mono uppercase text-zinc-500 block">Context Window</span>
-                <span className="font-mono font-bold text-sm text-[#18181B]">
-                  {detailModel.context_window.toLocaleString()} tokens
+              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-1">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 block">Limits</span>
+                <span className="font-mono font-bold text-sm text-[#18181B] block">
+                  {detailModel.context_window
+                    ? `${detailModel.context_window.toLocaleString()} context tokens`
+                    : 'Media generation model'}
                 </span>
+                {detailModel.max_output && (
+                  <span className="font-mono text-[11px] text-[#52525B] block">
+                    Max output: {detailModel.max_output.toLocaleString()} tokens
+                  </span>
+                )}
               </div>
-              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200">
+
+              <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-1">
                 <span className="text-[10px] font-mono uppercase text-zinc-500 block">Customer-Facing Pricing</span>
-                {detailModel.customer_pricing.input_price_per_1m !== undefined &&
-                detailModel.customer_pricing.output_price_per_1m !== undefined ? (
+                {detailModel.customer_pricing.price_per_image ? (
                   <span className="font-mono font-bold text-sm text-[#18181B]">
-                    ${detailModel.customer_pricing.input_price_per_1m} in / ${detailModel.customer_pricing.output_price_per_1m} out ({detailModel.customer_pricing.unit})
-                    {detailModel.customer_pricing.cached_input_price_per_1m !== undefined && (
-                      <span className="block text-[11px] text-[#52525B] font-normal">
-                        Cached input: ${detailModel.customer_pricing.cached_input_price_per_1m} / 1M
+                    {detailModel.customer_pricing.price_per_image}
+                  </span>
+                ) : detailModel.customer_pricing.video_pricing ? (
+                  <span className="font-mono font-bold text-xs text-[#18181B]">
+                    {detailModel.customer_pricing.video_pricing}
+                  </span>
+                ) : detailModel.customer_pricing.input_price_per_1m !== null &&
+                  detailModel.customer_pricing.input_price_per_1m !== undefined ? (
+                  <>
+                    <span className="font-mono font-bold text-sm text-[#18181B] block">
+                      ${detailModel.customer_pricing.input_price_per_1m} in / ${detailModel.customer_pricing.output_price_per_1m ?? 0} out ({detailModel.customer_pricing.unit})
+                    </span>
+                    {detailModel.customer_pricing.long_context_pricing && (
+                      <span className="font-mono text-[11px] text-[#52525B] block">
+                        &ge; {detailModel.customer_pricing.long_context_pricing.threshold_input_tokens.toLocaleString()} tokens: ${detailModel.customer_pricing.long_context_pricing.input_price_per_1m} in / ${detailModel.customer_pricing.long_context_pricing.output_price_per_1m} out
                       </span>
                     )}
-                  </span>
+                  </>
                 ) : (
                   <span className="font-semibold text-sm text-[#18181B]">
-                    Included via compatible token/credit plans
+                    Included via compatible token plans
                   </span>
                 )}
               </div>
@@ -703,12 +738,12 @@ export const ModelCatalog: React.FC = () => {
                 Supported Capabilities
               </span>
               <div className="flex flex-wrap gap-2">
-                {CAPABILITY_OPTIONS.filter((c) => detailModel.capabilities[c.id]).map((c) => (
+                {detailModel.capability_badges.map((cap) => (
                   <span
-                    key={c.id}
+                    key={cap}
                     className="px-3 py-1 rounded-full bg-[#F5F3FF] border border-[#DDD6FE] text-xs font-semibold text-[#6D28D9]"
                   >
-                    {c.label}
+                    {cap}
                   </span>
                 ))}
               </div>

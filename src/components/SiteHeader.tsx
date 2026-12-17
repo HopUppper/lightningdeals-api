@@ -94,7 +94,7 @@ export const SiteHeader: React.FC = () => {
         </Link>
 
         {/* Desktop Links */}
-        <div className="hidden md:flex items-center gap-1 lg:gap-2">
+        <div className="hidden lg:flex items-center gap-1 xl:gap-2">
           {navLinks.map((link) => {
             const isActive = location.pathname === link.href;
             return (
@@ -114,7 +114,7 @@ export const SiteHeader: React.FC = () => {
         </div>
 
         {/* Desktop Right Actions */}
-        <div className="hidden md:flex items-center gap-2.5 shrink-0">
+        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
           {cartItems.length > 0 && (
             <button
               type="button"
@@ -227,8 +227,8 @@ export const SiteHeader: React.FC = () => {
           )}
         </div>
 
-        {/* Mobile Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
+        {/* Mobile / Tablet Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden shrink-0">
           {cartItems.length > 0 && (
             <button
               type="button"
@@ -268,7 +268,7 @@ export const SiteHeader: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.16 }}
-            className="pointer-events-auto md:hidden mx-auto mt-2 max-w-5xl rounded-2xl border-2 border-[#18181B] bg-white p-4 shadow-[4px_4px_0_0_#18181B] space-y-3"
+            className="pointer-events-auto lg:hidden mx-auto mt-2 max-w-5xl rounded-2xl border-2 border-[#18181B] bg-white p-4 shadow-[4px_4px_0_0_#18181B] space-y-3"
           >
             <div className="grid grid-cols-1 gap-1">
               {navLinks.map((link) => (

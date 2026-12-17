@@ -1,18 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
-  Clock,
-  CreditCard,
-  Cpu,
-  Sparkles,
-  Server,
-  CheckCircle2,
+  Check,
   AlertTriangle,
   ArrowRight,
   X,
   RefreshCw,
-  ShieldCheck,
-  Info,
 } from 'lucide-react';
 import { usePlans, PlanCategory, PlanItem } from '../context/PlansContext';
 import { useAuth } from '../context/AuthContext';
@@ -33,55 +26,43 @@ interface CategoryDefinition {
   shortTag: string;
   description: string;
   compatibleModelsText: string;
-  icon: React.ComponentType<{ className?: string }>;
-  limitations: string;
 }
 
 const CATEGORIES: CategoryDefinition[] = [
   {
     id: 'claude_max_rolling',
-    label: 'Claude Max — Five-Hour Rolling Window',
-    shortTag: 'Rolling Window',
-    description: 'Access the configured Claude Max model cluster with a rolling usage window that refreshes every five hours.',
-    compatibleModelsText: 'Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5',
-    icon: Clock,
-    limitations: 'Continuous 5-hour rolling token ceiling; fixed 30-day or 365-day validity.',
+    label: 'Claude Max (5-Hour Rolling)',
+    shortTag: '5h Rolling Window',
+    description: 'Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5, Fable 5',
+    compatibleModelsText: 'Anthropic Claude cluster',
   },
   {
     id: 'claude_openai_credits',
     label: 'API Credit Plans',
     shortTag: 'Claude + OpenAI Credits',
-    description: 'Flexible API credit balance for compatible Claude and OpenAI models.',
+    description: 'Flexible API credit balance for compatible Claude & OpenAI models',
     compatibleModelsText: 'Anthropic Claude & OpenAI GPT / o-series',
-    icon: CreditCard,
-    limitations: 'Deducted per request based on model input/output token rates until credit balance is depleted.',
   },
   {
     id: 'openai_tokens',
     label: 'OpenAI Token Plans',
     shortTag: 'OpenAI Tokens',
-    description: 'Fixed token allowances for supported OpenAI-compatible models.',
-    compatibleModelsText: 'GPT-4o, GPT-4.5, o1, o3-mini',
-    icon: Cpu,
-    limitations: 'Dedicated to OpenAI models only; fixed consumable token quota.',
+    description: 'GPT-6 Luna, GPT-6 Sol, GPT-5.6 Terra & OpenAI models',
+    compatibleModelsText: 'OpenAI models',
   },
   {
     id: 'claude_tokens',
     label: 'Claude Token Plans',
     shortTag: 'Claude Tokens',
-    description: 'Dedicated token-based access for supported Claude models.',
-    compatibleModelsText: 'Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5',
-    icon: Sparkles,
-    limitations: 'Dedicated to Claude models only; fixed consumable token quota.',
+    description: 'Dedicated consumable token packs for supported Claude models',
+    compatibleModelsText: 'Anthropic Claude models',
   },
   {
     id: 'local_models_tokens',
-    label: 'Local Models Token Plans',
-    shortTag: 'Open-Weight & Local',
-    description: 'Access supported open-weight and additional model families through dedicated token allocations.',
-    compatibleModelsText: 'DeepSeek, Gemini, Grok, Qwen, GLM, Kimi, MiniMax',
-    icon: Server,
-    limitations: 'Dedicated to open-weight & multi-lab models; fixed consumable token quota.',
+    label: 'Local & Open-Weight Models',
+    shortTag: 'Local Models Tokens',
+    description: 'GLM, DeepSeek, Gemini, Grok, Qwen, Kimi, MiniMax & media',
+    compatibleModelsText: 'Open-weight & multi-lab models',
   },
 ];
 
@@ -103,7 +84,6 @@ export const PricingConfigurator: React.FC = () => {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<PlanItem | null>(null);
 
-  // Sync live models for accurate compatibility checks
   useEffect(() => {
     fetch('/v1/models')
       .then((r) => (r.ok ? r.json() : null))
@@ -125,7 +105,6 @@ export const PricingConfigurator: React.FC = () => {
     [carriedModels]
   );
 
-  // Initialize category from URL ?category=... or compatible categories from /models
   useEffect(() => {
     const urlCat = searchParams.get('category') as PlanCategory | null;
     if (urlCat && CATEGORIES.some((c) => c.id === urlCat)) {
@@ -139,7 +118,6 @@ export const PricingConfigurator: React.FC = () => {
     }
   }, [searchParams, carriedModels, compatibleCategories]);
 
-  // Filter active plans strictly for selectedCategory
   const categoryPlans = useMemo(() => {
     return plans
       .filter((p) => {
@@ -159,7 +137,6 @@ export const PricingConfigurator: React.FC = () => {
       .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999) || a.priceInr - b.priceInr);
   }, [plans, selectedCategory]);
 
-  // Auto-select featured or first plan when category changes if current selection isn't in categoryPlans
   useEffect(() => {
     if (categoryPlans.length === 0) {
       setSelectedPlanId(null);
@@ -252,24 +229,24 @@ export const PricingConfigurator: React.FC = () => {
   const hasIncompatibility = carriedModels.length > 0 && compatibleCategories.length === 0;
 
   return (
-    <div className="space-y-8">
-      {/* Carried-over Model Selection Banner (Part 3) */}
+    <div className="space-y-6">
+      {/* Carried-over Model Selection Banner */}
       {carriedModels.length > 0 && (
         <div
-          className={`rounded-2xl border-2 p-4 sm:p-5 shadow-[4px_4px_0_0_#18181B] space-y-3 ${
-            hasIncompatibility ? 'border-amber-500 bg-amber-50' : 'border-[#18181B] bg-[#F5F3FF]'
+          className={`rounded-2xl border p-4 sm:p-5 shadow-xs space-y-3 ${
+            hasIncompatibility ? 'border-amber-300 bg-amber-50' : 'border-violet-200 bg-[#F5F3FF]/70'
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9] block">
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-[#6D28D9] block">
                 Pre-selected from Models Directory
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {carriedModels.map((m) => (
                   <span
                     key={m.model_id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#18181B] bg-white px-3 py-1 text-xs font-bold text-[#18181B]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-[#18181B]"
                   >
                     <span>{m.display_name}</span>
                     <button
@@ -287,50 +264,40 @@ export const PricingConfigurator: React.FC = () => {
             <button
               type="button"
               onClick={handleClearCarriedModels}
-              className="text-xs font-bold text-[#6D28D9] hover:underline shrink-0 self-start sm:self-center cursor-pointer"
+              className="text-xs font-semibold text-[#6D28D9] hover:underline shrink-0 self-start sm:self-center cursor-pointer"
             >
               Clear model filter
             </button>
           </div>
 
-          {hasIncompatibility ? (
-            <div className="flex items-start gap-2 text-xs text-amber-900 bg-white/80 border border-amber-300 rounded-xl p-3">
+          {hasIncompatibility && (
+            <div className="flex items-start gap-2 text-xs text-amber-900 bg-white border border-amber-200 rounded-xl p-3">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
                 The selected models do not share a single compatible billing category (for example, OpenAI/Claude models and open-weight Local Models use separate token plans). Remove one or more models above, or clear the model filter to browse all plans.
               </span>
             </div>
-          ) : (
-            <p className="text-xs text-[#52525B]">
-              Showing compatible billing categories for your selection. Incompatible categories are disabled below.
-            </p>
           )}
         </div>
       )}
 
       {/* Main Two-Column Configurator Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Step 1 & Step 2 */}
-        <div className="lg:col-span-8 space-y-10 min-w-0">
-          {/* STEP 1 — Choose your models (5 Billing Categories) */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-1">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                  Step 01 — Choose your models
-                </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-                  Select a billing architecture
-                </h2>
-              </div>
-              <Link to="/models" className="text-xs font-bold text-[#6D28D9] hover:underline shrink-0">
-                Browse Models →
-              </Link>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Step (1) & Step (2) Cards */}
+        <div className="lg:col-span-8 space-y-6 min-w-0">
+          {/* STEP 1 Card */}
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs space-y-5">
+            <div className="flex items-center gap-3">
+              <span className="w-7 h-7 rounded-full bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                1
+              </span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#18181B]">
+                Which models will you use most?
+              </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {CATEGORIES.map((cat) => {
-                const Icon = cat.icon;
                 const isSelected = selectedCategory === cat.id && !hasIncompatibility;
                 const isCompatible =
                   carriedModels.length === 0 || compatibleCategories.includes(cat.id);
@@ -345,61 +312,60 @@ export const PricingConfigurator: React.FC = () => {
                       setBillingPeriod('monthly');
                     }}
                     aria-pressed={isSelected}
-                    className={`text-left rounded-2xl border-2 p-5 transition-all flex flex-col justify-between gap-3 ${
+                    className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-2 ${
                       !isCompatible
                         ? 'opacity-45 cursor-not-allowed border-zinc-200 bg-zinc-50'
                         : isSelected
-                        ? 'border-[#6D28D9] bg-[#F5F3FF]/60 shadow-[4px_4px_0_0_#6D28D9] cursor-pointer'
-                        : 'border-[#18181B]/80 bg-white shadow-[3px_3px_0_0_#18181B] hover:-translate-y-0.5 cursor-pointer'
+                        ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/50 shadow-xs cursor-pointer'
+                        : 'border-zinc-200 bg-white hover:border-zinc-300 cursor-pointer'
                     }`}
                   >
-                    <div className="space-y-2.5">
+                    <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="w-9 h-9 rounded-xl bg-white border-2 border-[#18181B] flex items-center justify-center text-[#6D28D9] shrink-0">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <span className="rounded-full bg-white border border-zinc-300 px-2.5 py-0.5 text-[10px] font-mono font-bold text-[#18181B]">
-                          {cat.shortTag}
-                        </span>
+                        <h3 className="font-display text-sm sm:text-base font-bold text-[#18181B]">
+                          {cat.label}
+                        </h3>
                       </div>
-
-                      <h3 className="font-display text-base sm:text-lg font-extrabold text-[#18181B] leading-snug">
-                        {cat.label}
-                      </h3>
                       <p className="text-xs text-[#52525B] leading-relaxed">
                         {cat.description}
                       </p>
-                    </div>
-
-                    <div className="pt-2.5 border-t border-dashed border-zinc-300 text-[11px] text-[#52525B]">
-                      <strong className="text-[#18181B]">Models:</strong> {cat.compatibleModelsText}
                     </div>
                   </button>
                 );
               })}
             </div>
+
+            <p className="text-xs text-[#52525B]">
+              Want to inspect model capabilities and context windows first?{' '}
+              <Link to="/models" className="font-semibold text-[#6D28D9] hover:underline">
+                Explore all 71 models →
+              </Link>
+            </p>
           </section>
 
-          {/* STEP 2 — Dynamically Display Compatible Plans */}
-          <section className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="space-y-1">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                  Step 02 — Select your plan
+          {/* STEP 2 Card */}
+          <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-7 h-7 rounded-full bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  2
                 </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-                  {selectedCategoryMeta.label}
-                </h2>
+                <div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#18181B]">
+                    Pick a size
+                  </h2>
+                  <p className="text-xs text-[#52525B]">{selectedCategoryMeta.label}</p>
+                </div>
               </div>
 
               {hasAnnualOption && !hasIncompatibility && (
-                <div className="inline-flex items-center rounded-full border-2 border-[#18181B] bg-white p-1 self-start sm:self-auto">
+                <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-[#F8F8FA] p-1 self-start sm:self-auto">
                   <button
                     type="button"
                     onClick={() => setBillingPeriod('monthly')}
-                    className={`px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                       effectiveBillingPeriod === 'monthly'
-                        ? 'bg-[#6D28D9] text-white'
+                        ? 'bg-white text-[#18181B] shadow-2xs border border-zinc-200'
                         : 'text-[#52525B] hover:text-[#18181B]'
                     }`}
                   >
@@ -408,9 +374,9 @@ export const PricingConfigurator: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setBillingPeriod('yearly')}
-                    className={`px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                       effectiveBillingPeriod === 'yearly'
-                        ? 'bg-[#6D28D9] text-white'
+                        ? 'bg-white text-[#18181B] shadow-2xs border border-zinc-200'
                         : 'text-[#52525B] hover:text-[#18181B]'
                     }`}
                   >
@@ -421,48 +387,43 @@ export const PricingConfigurator: React.FC = () => {
             </div>
 
             {hasIncompatibility ? (
-              <div className="rounded-2xl border-2 border-zinc-200 bg-white p-8 text-center space-y-3">
-                <p className="font-display text-lg font-extrabold text-[#18181B]">
+              <div className="rounded-xl border border-zinc-200 bg-[#F8F8FA] p-6 text-center space-y-2.5">
+                <p className="text-sm font-bold text-[#18181B]">
                   Adjust model selection to view compatible packages
                 </p>
-                <p className="text-xs sm:text-sm text-[#52525B]">
+                <p className="text-xs text-[#52525B]">
                   No single package supports all currently selected models together.
                 </p>
                 <button
                   type="button"
                   onClick={handleClearCarriedModels}
-                  className="ax-pill-accent px-5 py-2 text-xs"
+                  className="px-4 py-2 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
                 >
                   Clear Model Filter
                 </button>
               </div>
             ) : loading && categoryPlans.length === 0 ? (
-              <div className="rounded-2xl border-2 border-zinc-200 bg-white p-10 text-center text-xs font-mono text-[#52525B] flex items-center justify-center gap-2">
+              <div className="rounded-xl border border-zinc-200 bg-[#F8F8FA] p-8 text-center text-xs font-mono text-[#52525B] flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin text-[#6D28D9]" />
                 <span>Loading configured plans...</span>
               </div>
             ) : error && categoryPlans.length === 0 ? (
-              <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 p-8 text-center space-y-3">
-                <p className="text-sm font-bold text-rose-800">{error}</p>
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center space-y-3">
+                <p className="text-sm font-semibold text-rose-800">{error}</p>
                 <button
                   type="button"
                   onClick={() => refetch()}
-                  className="ax-pill-secondary px-4 py-2 text-xs"
+                  className="px-4 py-2 rounded-lg border border-zinc-300 bg-white text-xs font-semibold cursor-pointer"
                 >
                   Retry Loading Plans
                 </button>
               </div>
             ) : categoryPlans.length === 0 ? (
-              <div className="rounded-2xl border-2 border-zinc-200 bg-white p-8 text-center space-y-2">
-                <p className="font-display text-lg font-extrabold text-[#18181B]">
-                  No active packages in this category
-                </p>
-                <p className="text-xs text-[#52525B]">
-                  Please select another billing category above or contact support.
-                </p>
+              <div className="rounded-xl border border-zinc-200 bg-[#F8F8FA] p-6 text-center text-xs text-[#52525B]">
+                No active packages found in this category.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {categoryPlans.map((plan) => {
                   const isSelected = selectedPlanId === plan.id;
                   const { priceInr, validityDays, originalPriceInr, allocationLabel } =
@@ -472,64 +433,48 @@ export const PricingConfigurator: React.FC = () => {
                     <div
                       key={plan.id}
                       onClick={() => setSelectedPlanId(plan.id)}
-                      className={`rounded-2xl border-2 p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer transition-all relative ${
+                      className={`rounded-xl border p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all relative ${
                         isSelected
-                          ? 'border-[#6D28D9] bg-white shadow-[5px_5px_0_0_#6D28D9]'
-                          : 'border-[#18181B]/80 bg-white shadow-[3px_3px_0_0_#18181B] hover:-translate-y-0.5'
+                          ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/35 shadow-xs'
+                          : 'border-zinc-200 bg-white hover:border-zinc-300'
                       }`}
                     >
-                      {/* Admin-configured featured highlight only */}
-                      {plan.featured && (
-                        <span className="absolute -top-3 right-4 rounded-full border-2 border-[#18181B] bg-[#F5F3FF] px-3 py-0.5 text-[10px] font-mono font-bold text-[#6D28D9] shadow-[2px_2px_0_0_#18181B]">
-                          RECOMMENDED
-                        </span>
-                      )}
-
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h3 className="font-display text-xl font-extrabold text-[#18181B]">
+                            <h3 className="font-display text-base sm:text-lg font-bold text-[#18181B]">
                               {plan.displayName || plan.name}
                             </h3>
-                            <p className="text-xs text-[#52525B] mt-1 leading-relaxed">
+                            <p className="text-xs text-[#52525B] mt-0.5 leading-relaxed">
                               {plan.tagline}
                             </p>
                           </div>
+                          {plan.featured && (
+                            <span className="shrink-0 rounded-full bg-[#F5F3FF] border border-[#DDD6FE] px-2.5 py-0.5 text-[10px] font-semibold text-[#6D28D9]">
+                              Recommended
+                            </span>
+                          )}
                         </div>
 
-                        {/* Allowance & Validity */}
-                        <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 p-3 text-xs">
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#F8F8FA] border border-zinc-200/80 p-2.5 text-xs">
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-zinc-500 block">
+                            <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
                               Allocation
                             </span>
-                            <span className="font-bold text-[#18181B]">{allocationLabel}</span>
+                            <span className="font-semibold text-[#18181B]">{allocationLabel}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-mono uppercase text-zinc-500 block">
+                            <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">
                               Validity
                             </span>
-                            <span className="font-bold text-[#18181B]">{validityDays} Days</span>
+                            <span className="font-semibold text-[#18181B]">{validityDays} Days</span>
                           </div>
-                        </div>
-
-                        {/* Supported Model Families & Limitations */}
-                        <div className="space-y-1.5 text-[11px] text-[#52525B]">
-                          <p>
-                            <strong className="text-[#18181B]">Models:</strong>{' '}
-                            {selectedCategoryMeta.compatibleModelsText}
-                          </p>
-                          <p className="flex items-start gap-1.5">
-                            <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
-                            <span>{selectedCategoryMeta.limitations}</span>
-                          </p>
                         </div>
                       </div>
 
-                      {/* Price & Select Button */}
-                      <div className="pt-4 border-t-2 border-dashed border-[#18181B]/15 flex items-center justify-between gap-3">
+                      <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
                         <div className="flex items-baseline gap-2">
-                          <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B] tabular-nums">
+                          <span className="font-display text-2xl font-extrabold text-[#18181B] tabular-nums">
                             ₹{priceInr.toLocaleString()}
                           </span>
                           {originalPriceInr && originalPriceInr > priceInr && (
@@ -545,13 +490,13 @@ export const PricingConfigurator: React.FC = () => {
                             e.stopPropagation();
                             setSelectedPlanId(plan.id);
                           }}
-                          className={`px-4 py-2 rounded-full text-xs font-bold border-2 transition-colors cursor-pointer ${
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                             isSelected
-                              ? 'bg-[#6D28D9] text-white border-[#18181B]'
-                              : 'bg-[#FAF9F7] text-[#18181B] border-[#18181B] hover:bg-[#F3F2EF]'
+                              ? 'bg-[#6D28D9] text-white'
+                              : 'bg-[#F8F8FA] text-[#18181B] border border-zinc-200 hover:bg-zinc-100'
                           }`}
                         >
-                          {isSelected ? 'Selected ✓' : 'Select Plan'}
+                          {isSelected ? 'Selected' : 'Select'}
                         </button>
                       </div>
                     </div>
@@ -560,13 +505,13 @@ export const PricingConfigurator: React.FC = () => {
               </div>
             )}
 
-            {/* Mobile-only Quick Checkout CTA below package cards */}
+            {/* Mobile-only quick checkout CTA */}
             {selectedPlan && !hasIncompatibility && (
-              <div className="lg:hidden pt-2">
+              <div className="lg:hidden pt-1">
                 <button
                   type="button"
                   onClick={handleProceedToCheckout}
-                  className="ax-pill-accent w-full py-3 text-sm"
+                  className="w-full py-3 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>
                     Proceed to Checkout · ₹{getPlanDisplayValues(selectedPlan).priceInr.toLocaleString()}
@@ -578,17 +523,12 @@ export const PricingConfigurator: React.FC = () => {
           </section>
         </div>
 
-        {/* Right Column: Step 3 — Dynamic Order Summary */}
+        {/* Right Sticky Column: "Your order" Summary Card */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 min-w-0">
-          <div className="rounded-3xl border-2 border-[#18181B] bg-white p-6 shadow-[6px_6px_0_0_#18181B] space-y-5">
-            <div className="border-b-2 border-dashed border-[#18181B]/15 pb-4 space-y-1">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                Step 03 — Review &amp; Purchase
-              </span>
-              <h2 className="font-display text-2xl font-extrabold text-[#18181B]">
-                Order Summary
-              </h2>
-            </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-5">
+            <h2 className="font-display text-lg font-bold text-[#18181B]">
+              Your order
+            </h2>
 
             {selectedPlan && !hasIncompatibility ? (
               (() => {
@@ -597,47 +537,38 @@ export const PricingConfigurator: React.FC = () => {
                   <>
                     <div className="space-y-3 text-xs">
                       <div className="flex items-start justify-between gap-3">
-                        <span className="text-[#52525B]">Billing Category</span>
-                        <span className="font-bold text-[#18181B] text-right">
+                        <span className="text-[#52525B]">Key type</span>
+                        <span className="font-medium text-[#18181B] text-right">
                           {PLAN_CATEGORY_LABELS[selectedCategory]}
                         </span>
                       </div>
-
                       <div className="flex items-start justify-between gap-3">
-                        <span className="text-[#52525B]">Model Access</span>
-                        <span className="font-semibold text-[#18181B] text-right max-w-[190px]">
-                          {carriedModels.length > 0
-                            ? carriedModels.map((m) => m.display_name).join(', ')
-                            : selectedCategoryMeta.compatibleModelsText}
-                        </span>
-                      </div>
-
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="text-[#52525B]">Selected Package</span>
-                        <span className="font-bold text-[#18181B] text-right">
+                        <span className="text-[#52525B]">Plan</span>
+                        <span className="font-medium text-[#18181B] text-right">
                           {selectedPlan.displayName || selectedPlan.name}
                         </span>
                       </div>
-
                       <div className="flex items-start justify-between gap-3">
                         <span className="text-[#52525B]">Allocation</span>
-                        <span className="font-bold text-[#6D28D9] text-right">{allocationLabel}</span>
+                        <span className="font-semibold text-[#6D28D9] text-right">
+                          {allocationLabel}
+                        </span>
                       </div>
-
                       <div className="flex items-start justify-between gap-3">
-                        <span className="text-[#52525B]">Plan Validity</span>
-                        <span className="font-bold text-[#18181B] text-right">{validityDays} Days</span>
+                        <span className="text-[#52525B]">Validity</span>
+                        <span className="font-medium text-[#18181B] text-right">
+                          {validityDays} Days
+                        </span>
                       </div>
-
                       <div className="flex items-start justify-between gap-3">
-                        <span className="text-[#52525B]">Taxes &amp; Fees</span>
-                        <span className="font-medium text-[#18181B] text-right">Included</span>
+                        <span className="text-[#52525B]">Renews</span>
+                        <span className="font-bold text-[#18181B] text-right">Never</span>
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t-2 border-dashed border-[#18181B]/20 flex items-baseline justify-between">
-                      <span className="text-sm font-bold text-[#18181B]">Total Payable</span>
-                      <span className="font-display text-3xl font-extrabold text-[#18181B] tabular-nums">
+                    <div className="pt-4 border-t border-dashed border-zinc-200 flex items-baseline justify-between">
+                      <span className="text-sm font-bold text-[#18181B]">You pay</span>
+                      <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B] tabular-nums">
                         ₹{priceInr.toLocaleString()}
                       </span>
                     </div>
@@ -645,31 +576,75 @@ export const PricingConfigurator: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleProceedToCheckout}
-                      className="ax-pill-accent w-full py-3.5 text-sm"
+                      className="w-full py-3 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <span>Proceed to Checkout</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
-
-                    <div className="space-y-2 pt-2 text-[11px] text-[#52525B]">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>Digital API key provisioned to Customer Dashboard</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>No unauthorized recurring auto-renewals</span>
-                      </div>
-                    </div>
                   </>
                 );
               })()
             ) : (
-              <div className="py-6 text-center space-y-2 text-xs text-[#52525B]">
-                <p className="font-bold text-[#18181B]">No package selected</p>
-                <p>Select a compatible billing category and package on the left to review your order summary.</p>
+              <div className="space-y-4">
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#52525B]">Key type</span>
+                    <span className="text-[#52525B]">Pick what you run</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#52525B]">Plan</span>
+                    <span className="text-[#52525B]">Pick a size</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#52525B]">Renews</span>
+                    <span className="font-bold text-[#18181B]">Never</span>
+                  </div>
+                </div>
+                <div className="pt-4 border-t border-dashed border-zinc-200 flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#18181B]">You pay</span>
+                  <span className="font-display text-2xl font-extrabold text-[#18181B]">—</span>
+                </div>
               </div>
             )}
+
+            {/* Trust & Policy Checkmark List */}
+            <ul className="pt-3 border-t border-zinc-100 space-y-2.5 text-xs text-[#52525B]">
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
+                <span>Pay with UPI and cards via PayU on their secure page</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
+                <span>
+                  Failed activation &amp; duplicate charge protection.{' '}
+                  <Link to="/refund" className="text-[#6D28D9] underline">
+                    Policy
+                  </Link>
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
+                <span>Key delivered to your Customer Dashboard after payment</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
+                <span>
+                  Prompts pass through, never stored or sold.{' '}
+                  <Link to="/privacy" className="text-[#6D28D9] underline">
+                    Privacy
+                  </Link>
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
+                <span>
+                  Live gateway health &amp; telemetry.{' '}
+                  <Link to="/status" className="text-[#6D28D9] underline">
+                    Live status
+                  </Link>
+                </span>
+              </li>
+            </ul>
           </div>
         </aside>
       </div>

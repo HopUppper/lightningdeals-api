@@ -450,8 +450,8 @@ export const AdminLogs: React.FC = () => {
         </div>
 
         <div className="p-3.5 bg-card border border-rose-200 rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-rose-700 uppercase font-bold tracking-wider flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping inline-block" /> Critical
+          <span className="text-[10px] text-rose-700 uppercase font-bold tracking-wider flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-rose-600 inline-block" /> Critical
           </span>
           <div className="text-lg font-extrabold text-rose-600">{summary?.criticalTotal?.toLocaleString() ?? 0}</div>
         </div>
@@ -486,14 +486,14 @@ export const AdminLogs: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-mono">
         {[
           { id: 'ALL', label: 'ALL EVENTS' },
-          { id: 'SECURITY', label: '🛡️ SECURITY EVENTS' },
-          { id: 'ALERTS', label: '🚨 UNRESOLVED ALERTS' },
-          { id: 'CRITICAL', label: '🔴 CRITICAL' },
-          { id: 'HIGH', label: '🟠 HIGH' },
-          { id: 'FAILED', label: '🛑 BLOCKED / FAILED' },
-          { id: 'ADMIN_ACTIONS', label: '👑 ADMIN ACTIONS' },
-          { id: 'CUSTOMER_ACTIONS', label: '👤 CUSTOMER ACTIONS' },
-          { id: 'API_ACTIVITY', label: '⚡ API ACTIVITY' },
+          { id: 'SECURITY', label: 'SECURITY EVENTS' },
+          { id: 'ALERTS', label: 'UNRESOLVED ALERTS' },
+          { id: 'CRITICAL', label: 'CRITICAL' },
+          { id: 'HIGH', label: 'HIGH' },
+          { id: 'FAILED', label: 'BLOCKED / FAILED' },
+          { id: 'ADMIN_ACTIONS', label: 'ADMIN ACTIONS' },
+          { id: 'CUSTOMER_ACTIONS', label: 'CUSTOMER ACTIONS' },
+          { id: 'API_ACTIVITY', label: 'API ACTIVITY' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -501,9 +501,9 @@ export const AdminLogs: React.FC = () => {
               setQuickFilter(tab.id);
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-control font-bold whitespace-nowrap transition-all ${
+            className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition-all cursor-pointer ${
               quickFilter === tab.id
-                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs'
+                ? 'bg-[#6D28D9] text-white shadow-2xs'
                 : 'bg-card border border-border text-muted hover:text-fg hover:bg-subtle'
             }`}
           >

@@ -292,7 +292,7 @@ export const AdminPricing: React.FC = () => {
       {/* ===================================================================== */}
       {/* INTERACTIVE REAL-TIME PROFIT MARGIN & MULTIPLIER SIMULATOR           */}
       {/* ===================================================================== */}
-      <div className="p-5 sm:p-6 rounded-panel bg-gradient-to-br from-amber-50/80 via-white to-purple-50/50 border border-amber-200 shadow-warm space-y-5">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white border border-zinc-200 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
           <div>
             <div className="inline-flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider text-amber-800">

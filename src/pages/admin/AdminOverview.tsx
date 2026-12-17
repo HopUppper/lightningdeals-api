@@ -125,7 +125,7 @@ export const AdminOverview: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
           <Link to="/deez/fulfillment" className="ui-button-primary text-xs py-2 px-3 gap-1.5 font-mono font-bold">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>⚡ Fulfillment Queue</span>
+            <span>Fulfillment Queue</span>
           </Link>
           <Link to="/deez/subscriptions" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
             <Layers className="w-3.5 h-3.5" />

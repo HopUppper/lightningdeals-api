@@ -592,7 +592,7 @@ export const AdminModels: React.FC = () => {
               familyFilter === 'ONDEMAND' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
             }`}
           >
-            ⚡ On-Demand ({models.filter((m) => m.isOnDemand).length})
+            On-Demand ({models.filter((m) => m.isOnDemand).length})
           </button>
           {uniqueFamilies.map((fam) => (
             <button

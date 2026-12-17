@@ -612,25 +612,25 @@ export const AdminCustomers: React.FC = () => {
 
         <div className="p-3.5 bg-card border border-emerald-200 rounded-panel space-y-1 shadow-xs">
           <span className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider flex items-center gap-1">
-            <span>💎 Paying Customers</span>
+            <span>Paying Customers</span>
           </span>
           <div className="text-lg font-extrabold text-emerald-600">{metrics.paying.toLocaleString()}</div>
         </div>
 
         <div className="p-3.5 bg-card border border-amber-200/90 rounded-panel space-y-1 shadow-xs bg-amber-50/20">
           <span className="text-[10px] text-amber-700 uppercase font-bold tracking-wider flex items-center gap-1">
-            <span>✨ Studio VIPs</span>
+            <span>Studio VIPs</span>
           </span>
           <div className="text-lg font-extrabold text-amber-600">{metrics.studioVip.toLocaleString()}</div>
         </div>
 
         <div className="p-3.5 bg-card border border-violet-200 rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-violet-700 uppercase font-bold tracking-wider">⚡ Free Trial Users</span>
+          <span className="text-[10px] text-violet-700 uppercase font-bold tracking-wider">Free Trial Users</span>
           <div className="text-lg font-extrabold text-violet-600">{metrics.trialActive.toLocaleString()}</div>
         </div>
 
         <div className="p-3.5 bg-card border border-border rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-muted uppercase font-bold tracking-wider">✓ Verified Emails</span>
+          <span className="text-[10px] text-muted uppercase font-bold tracking-wider">Verified Emails</span>
           <div className="text-lg font-extrabold text-fg">{metrics.verified.toLocaleString()}</div>
         </div>
 
@@ -649,19 +649,19 @@ export const AdminCustomers: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-mono">
         {[
           { id: 'ALL', label: 'ALL ACCOUNTS' },
-          { id: 'PAYING', label: '💎 PAYING CUSTOMERS' },
-          { id: 'STUDIO_VIP', label: '✨ STUDIO VIP (DEMO/TESTING)' },
-          { id: 'TRIAL', label: '⚡ FREE TRIAL ACTIVE' },
-          { id: 'VERIFIED', label: '✓ EMAIL VERIFIED' },
-          { id: 'UNVERIFIED', label: '⚠️ UNVERIFIED' },
-          { id: 'SUSPENDED', label: '🛑 SUSPENDED' },
+          { id: 'PAYING', label: 'PAYING CUSTOMERS' },
+          { id: 'STUDIO_VIP', label: 'STUDIO VIP (DEMO/TESTING)' },
+          { id: 'TRIAL', label: 'FREE TRIAL ACTIVE' },
+          { id: 'VERIFIED', label: 'EMAIL VERIFIED' },
+          { id: 'UNVERIFIED', label: 'UNVERIFIED' },
+          { id: 'SUSPENDED', label: 'SUSPENDED' },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setQuickFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-control font-bold whitespace-nowrap transition-all ${
+            className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition-all cursor-pointer ${
               quickFilter === tab.id
-                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs'
+                ? 'bg-[#6D28D9] text-white shadow-2xs'
                 : 'bg-card border border-border text-muted hover:text-fg hover:bg-subtle'
             }`}
           >

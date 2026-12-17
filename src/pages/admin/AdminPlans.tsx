@@ -581,7 +581,7 @@ export const AdminPlans: React.FC = () => {
           {activeTab === 'coupons' && (
             <button
               onClick={handleOpenNewCouponModal}
-              className="ui-button-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
+              className="ui-button-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 bg-[#059669] hover:bg-[#047857] border-[#059669]"
             >
               <Plus className="w-3.5 h-3.5" />
               CREATE PROMO CODE

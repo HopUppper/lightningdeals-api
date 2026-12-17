@@ -76,9 +76,9 @@ export const AdminLayout: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-zinc-950 flex flex-col font-sans antialiased">
+    <div className="min-h-screen bg-[#F8F8FA] text-[#18181B] flex flex-col font-sans antialiased">
       {/* Top Bar */}
-      <header className="h-16 border-b border-[#ede8e1] bg-white sticky top-0 z-40 px-5 sm:px-8 flex items-center justify-between gap-4">
+      <header className="h-16 border-b border-zinc-200 bg-white sticky top-0 z-40 px-5 sm:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link to="/deez" className="flex items-center gap-2.5 group">
             <div className="w-8 h-8 rounded-xl bg-[#6D28D9] border-2 border-[#18181B] text-white flex items-center justify-center shadow-[2px_2px_0_0_#18181B]">
@@ -203,7 +203,7 @@ export const AdminLayout: React.FC = () => {
       {/* Admin Body Container */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid md:grid-cols-[230px_1fr] gap-6 items-start">
         {/* Sidebar Navigation */}
-        <aside className="space-y-1 bg-white p-3 rounded-2xl border border-[#ede8e1] shadow-xs">
+        <aside className="space-y-1 bg-white p-3 rounded-2xl border border-zinc-200 shadow-xs">
           <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-2.5 py-1 mb-1 font-mono">
             Admin Management
           </p>
@@ -215,8 +215,8 @@ export const AdminLayout: React.FC = () => {
               className={({ isActive }) =>
                 `flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                   isActive
-                    ? 'bg-violet-50 text-violet-700 font-semibold border border-violet-200/70 shadow-2xs'
-                    : 'text-zinc-600 hover:text-zinc-950 hover:bg-zinc-50'
+                    ? 'bg-[#6D28D9] text-white font-semibold shadow-2xs'
+                    : 'text-[#52525B] hover:text-[#18181B] hover:bg-[#F8F8FA]'
                 }`
               }
             >

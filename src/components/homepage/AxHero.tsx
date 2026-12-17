@@ -11,7 +11,7 @@ export const AxHero: React.FC = () => {
   ];
 
   return (
-    <section className="border-b-2 border-[#18181B] bg-[#FAF9F7] py-12 sm:py-16 lg:py-20">
+    <section className="border-b-2 border-[#18181B] ax-bg-grid py-12 sm:py-16 lg:py-20">
       <div className="mx-auto grid max-w-6xl items-center gap-10 lg:gap-12 px-4 sm:px-6 lg:grid-cols-12">
         {/* Left Column: Editorial Headline & CTAs */}
         <div className="min-w-0 lg:col-span-7 space-y-6">

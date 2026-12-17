@@ -234,7 +234,7 @@ export const AdminSubscriptions: React.FC = () => {
                     <td className="py-3 px-4 font-bold text-fg">
                       <div>{sub.planName}</div>
                       <span className="text-[10px] font-mono font-normal text-muted">
-                        {sub.billingPeriod === 'yearly' ? '⚡ Annual (365d)' : 'Monthly (30d)'}
+                        {sub.billingPeriod === 'yearly' ? 'Annual (365d)' : 'Monthly (30d)'}
                       </span>
                     </td>
                     <td className="py-3 px-4 font-mono">

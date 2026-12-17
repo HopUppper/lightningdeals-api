@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 import { ElectricNavbar } from '../components/ElectricNavbar';
 import { ElectricFooter } from '../components/ElectricFooter';
+import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const RefundPage: React.FC = () => {
-  const lastUpdatedDate = 'October 10, 2026';
+  const lastUpdatedDate = 'December 17, 2026';
 
   return (
     <div className="min-h-screen bg-[#faf8f5] text-[#1c1917] flex flex-col font-sans selection:bg-[#6d28d9]/10 selection:text-[#6d28d9]">
@@ -37,7 +38,7 @@ export const RefundPage: React.FC = () => {
               Refund &amp; Cancellation Policy
             </h1>
             <p className="text-xs sm:text-sm text-[#57534e] leading-relaxed">
-              Clear, Fair, and Transparent Commercial Rules for LightningAPI.pro Digital Subscriptions and Token Packages.
+              Clear, Fair, and Transparent Commercial Rules for {MERCHANT_IDENTITY.brandName} ({MERCHANT_IDENTITY.domain}) Digital Subscriptions, API Credits, and Token Packages, operated by <strong>{MERCHANT_IDENTITY.legalMerchantName}</strong>.
             </p>
           </div>
 
@@ -45,10 +46,10 @@ export const RefundPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-[#faf8f5] border border-[#e7e5e4] text-xs text-[#57534e] space-y-2">
             <div className="flex items-center gap-2 font-bold text-sm text-[#1c1917]">
               <Clock className="w-4 h-4 text-[#6d28d9]" />
-              <span>Summary: Instant Digital Delivery &amp; Fair Protection</span>
+              <span>Summary: Digital Service Delivery &amp; Fair Refund Protection</span>
             </div>
             <p className="leading-relaxed">
-              Capacity plans are delivered electronically within 60 seconds of checkout. In cases of technical delivery failure, invalid keys, or duplicate billing, we provide 100% full refunds within 3–7 business days. Plans where significant token quota has already been consumed are non-refundable.
+              Digital API plans are provisioned electronically in your Customer Dashboard upon payment confirmation. In cases of failed API activation, duplicate billing, technical service failure, or unused incorrect purchases reported promptly, we issue full refunds to the original payment method (typically credited within 3–7 business days depending on your bank or payment provider).
             </p>
           </div>
 
@@ -70,29 +71,28 @@ export const RefundPage: React.FC = () => {
             <section className="space-y-3">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>2. Qualifying Conditions for Full Refund</span>
+                <span>2. Refund Eligibility Conditions</span>
               </h2>
-              <p>Customers are eligible for a complete refund or replacement under any of the following verified conditions:</p>
+              <p>Customers are eligible for a refund or plan adjustment under the following verified conditions:</p>
               <ul className="list-disc pl-5 space-y-2 text-xs text-[#57534e]">
-                <li><strong className="text-[#1c1917]">Technical Non-Delivery:</strong> Your payment was successfully captured, but the gateway failed to generate or deliver your API key within 30 minutes due to an internal server issue.</li>
-                <li><strong className="text-[#1c1917]">Defective Credentials:</strong> An assigned key fails authentication on initial connection due to a database provisioning anomaly and cannot be remedied by our team within 12 hours.</li>
-                <li><strong className="text-[#1c1917]">Duplicate Billing:</strong> You were charged multiple times for the same order reference due to a payment gateway timeout or double submission.</li>
-                <li><strong className="text-[#1c1917]">Persistent Outage:</strong> Severe technical gateway failure on our platform prevents delivery of services for more than 48 consecutive hours during your plan's active window.</li>
+                <li><strong className="text-[#1c1917]">Failed API Activation:</strong> Your payment was successfully captured, but the platform failed to provision or activate your API key or plan balance.</li>
+                <li><strong className="text-[#1c1917]">Duplicate Payments:</strong> You were charged multiple times for the same order reference due to a payment gateway timeout or double submission.</li>
+                <li><strong className="text-[#1c1917]">Technical Service Failures:</strong> An assigned key fails authentication or a persistent platform outage prevents normal API access and cannot be resolved by our support team.</li>
+                <li><strong className="text-[#1c1917]">Incorrect Purchases (Unused):</strong> You accidentally purchased the wrong plan or billing tier and contact support within 48 hours before any significant API quota or credits have been consumed.</li>
               </ul>
             </section>
 
-            {/* 3. Non-Refundable Scenarios */}
+            {/* 3. Cancellation & Usage-Based Limitations */}
             <section className="space-y-3">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600" />
-                <span>3. Non-Refundable Scenarios</span>
+                <AlertCircle className="w-4 h-4 text-amber-600" />
+                <span>3. Subscription Cancellation &amp; Usage Limitations</span>
               </h2>
-              <p>Refunds cannot be issued under the following circumstances:</p>
+              <p>Because digital API capacity and upstream compute quotas are allocated upon activation:</p>
               <ul className="list-disc pl-5 space-y-2 text-xs text-[#57534e]">
-                <li><strong className="text-[#1c1917]">Substantial Usage:</strong> Your API key has been activated and significant token quota has already been consumed through model queries.</li>
-                <li><strong className="text-[#1c1917]">Change of Mind:</strong> A refund request submitted simply due to personal preference after successful key delivery and usage.</li>
-                <li><strong className="text-[#1c1917]">Suspension for Misconduct:</strong> Account access was revoked due to violations of our Terms of Service (e.g. rate-limit abuse, credential reselling, or DDoS attacks).</li>
-                <li><strong className="text-[#1c1917]">Upstream Provider AI Behavior:</strong> Dissatisfaction with inherent AI model reasoning style, refusal guardrails, or standard probabilistic model answers.</li>
+                <li><strong className="text-[#1c1917]">No Unauthorized Auto-Renewal:</strong> Prepaid plans are one-time purchases for their stated validity period and do not automatically charge your payment method upon expiry. You may stop using the service at any time without cancellation penalties.</li>
+                <li><strong className="text-[#1c1917]">Substantial Consumption:</strong> Orders where the API key has been actively used and a substantial portion of the token quota or credit balance has already been consumed are generally not eligible for a full refund, except in cases of verified service failure or as required by applicable consumer law.</li>
+                <li><strong className="text-[#1c1917]">Policy Violations:</strong> Accounts suspended for verified Terms of Service violations (such as credential reselling, quota tampering, or abusive traffic) are ineligible for refunds.</li>
               </ul>
             </section>
 
@@ -136,8 +136,10 @@ export const RefundPage: React.FC = () => {
                 <span>Assistance &amp; Billing Desk</span>
               </h2>
               <div className="p-4 rounded-xl bg-[#faf8f5] border border-[#e7e5e4] text-xs font-mono space-y-1 text-[#57534e]">
-                <p><strong>Official Support Email:</strong> <a href="mailto:support@lightningapi.pro" className="text-[#6d28d9] underline">support@lightningapi.pro</a></p>
-                <p><strong>Response Time Commitment:</strong> Billing inquiries reviewed within 24 hours.</p>
+                <p><strong>Brand &amp; Website:</strong> {MERCHANT_IDENTITY.brandName} ({MERCHANT_IDENTITY.websiteUrl})</p>
+                <p><strong>Legal Merchant:</strong> {MERCHANT_IDENTITY.legalMerchantName}</p>
+                <p><strong>Official Support Email:</strong> <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-[#6d28d9] underline">{MERCHANT_IDENTITY.supportEmail}</a></p>
+                <p><strong>Support Ticket Portal:</strong> <Link to={MERCHANT_IDENTITY.supportPortalPath} className="text-[#6d28d9] underline">Dashboard → Support</Link></p>
               </div>
             </section>
 

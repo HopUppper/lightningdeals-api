@@ -343,10 +343,11 @@ export const UserOrders: React.FC = () => {
                 <tr className="border-b border-border/80 text-muted uppercase text-[11px] font-bold">
                   <th className="py-3 px-3">Order ID</th>
                   <th className="py-3 px-3">Plan / Item</th>
-                  <th className="py-3 px-3">Date</th>
+                  <th className="py-3 px-3">Created</th>
                   <th className="py-3 px-3 text-right">Amount</th>
                   <th className="py-3 px-3 text-center">Payment</th>
-                  <th className="py-3 px-3 text-center">Key Status</th>
+                  <th className="py-3 px-3 text-center">Delivery &amp; Activation</th>
+                  <th className="py-3 px-3">Validity</th>
                   <th className="py-3 px-3 text-right">Action</th>
                 </tr>
               </thead>
@@ -374,7 +375,21 @@ export const UserOrders: React.FC = () => {
                       {getPaymentStatusBadge(o.paymentStatus)}
                     </td>
                     <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                      {getFulfillmentStatusBadge(o.fulfillmentStatus)}
+                      <div className="inline-flex flex-col items-center gap-0.5">
+                        {getFulfillmentStatusBadge(o.fulfillmentStatus)}
+                        {o.fulfilledAt && (
+                          <span className="text-[10px] text-muted">
+                            {new Date(o.fulfilledAt).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-3 text-muted whitespace-nowrap text-[11px]">
+                      {o.subscriptionExpiresAt
+                        ? `Until ${new Date(o.subscriptionExpiresAt).toLocaleDateString()}`
+                        : o.validityDays
+                        ? `${o.validityDays} Days`
+                        : 'Active'}
                     </td>
                     <td className="py-3.5 px-3 text-right whitespace-nowrap">
                       <button
@@ -433,9 +448,39 @@ export const UserOrders: React.FC = () => {
                   <div className="mt-1">{getPaymentStatusBadge(selectedOrder.paymentStatus)}</div>
                 </div>
                 <div>
-                  <span className="text-muted block text-[11px]">Date</span>
+                  <span className="text-muted block text-[11px]">Order Created</span>
                   <span className="font-medium text-fg">
                     {new Date(selectedOrder.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted block text-[11px]">Delivery / Activation Status</span>
+                  <div className="mt-1">{getFulfillmentStatusBadge(selectedOrder.fulfillmentStatus)}</div>
+                </div>
+                <div>
+                  <span className="text-muted block text-[11px]">Activation Timestamp</span>
+                  <span className="font-medium text-fg">
+                    {selectedOrder.fulfilledAt
+                      ? new Date(selectedOrder.fulfilledAt).toLocaleString()
+                      : selectedOrder.fulfillmentStatus === 'FULFILLED'
+                      ? 'Activated'
+                      : 'Pending activation'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted block text-[11px]">Subscription Validity</span>
+                  <span className="font-medium text-fg">
+                    {selectedOrder.subscriptionExpiresAt
+                      ? `${selectedOrder.validityDays || 30} Days (Expires ${new Date(selectedOrder.subscriptionExpiresAt).toLocaleDateString()})`
+                      : selectedOrder.validityDays
+                      ? `${selectedOrder.validityDays} Days`
+                      : 'Per plan terms'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted block text-[11px]">Delivery Mechanism</span>
+                  <span className="font-medium text-fg">
+                    {selectedOrder.fulfillmentChannel || 'Digital API Key Provisioning'}
                   </span>
                 </div>
               </div>

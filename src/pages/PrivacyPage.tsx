@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import { ElectricNavbar } from '../components/ElectricNavbar';
 import { ElectricFooter } from '../components/ElectricFooter';
+import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const PrivacyPage: React.FC = () => {
-  const lastUpdatedDate = 'October 10, 2026';
+  const lastUpdatedDate = 'December 17, 2026';
 
   return (
     <div className="min-h-screen bg-[#faf8f5] text-[#1c1917] flex flex-col font-sans selection:bg-[#6d28d9]/10 selection:text-[#6d28d9]">
@@ -62,10 +63,10 @@ export const PrivacyPage: React.FC = () => {
             <section className="space-y-3">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <FileCheck className="w-4 h-4 text-[#6d28d9]" />
-                <span>1. Introduction &amp; Privacy Commitment</span>
+                <span>1. Introduction &amp; Legal Merchant Identity</span>
               </h2>
               <p>
-                LightningAPI.pro ("we", "our", or "us") provides a high-performance developer gateway for AI model inference. This Privacy Policy outlines our data handling practices with complete technical transparency. As developers ourselves, we prioritize privacy-by-design: we collect only what is strictly necessary to authenticate API requests, calculate rolling quota headroom, and prevent infrastructure abuse.
+                <strong>{MERCHANT_IDENTITY.brandName}</strong> (<code className="font-mono text-[#1c1917]">{MERCHANT_IDENTITY.websiteUrl}</code>), operated by legal merchant <strong>{MERCHANT_IDENTITY.legalMerchantName}</strong> ("we", "our", or "us"), provides an AI API gateway and digital technology services. This Privacy Policy explains accurately what customer information we collect, why we collect it, how it is processed and retained, and your rights regarding your data.
               </p>
             </section>
 
@@ -98,14 +99,15 @@ export const PrivacyPage: React.FC = () => {
             <section className="space-y-3">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <Database className="w-4 h-4 text-[#6d28d9]" />
-                <span>4. Information We Do Collect &amp; Store</span>
+                <span>4. Information We Collect, Why &amp; How It Is Processed</span>
               </h2>
-              <p>To operate customer accounts and enforce capacity allowances, we maintain:</p>
+              <p>To create and secure customer accounts, process orders, deliver digital API access, and enforce quotas, we collect and process:</p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#57534e]">
-                <li><strong className="text-[#1c1917]">Account Identification:</strong> Registered email address, full name (optional), and securely hashed passwords (scrypt/bcrypt).</li>
-                <li><strong className="text-[#1c1917]">API Key Signatures:</strong> Cryptographic SHA-256 hashes of generated API keys (raw keys are never stored in plaintext).</li>
-                <li><strong className="text-[#1c1917]">Timestamped Token Counters:</strong> Aggregate integer metrics (input tokens, output tokens, request timestamp) necessary to calculate your active 5-hour rolling window sum.</li>
-                <li><strong className="text-[#1c1917]">Order Metadata:</strong> Order reference IDs, plan name purchased, payment status, and duration timestamps.</li>
+                <li><strong className="text-[#1c1917]">Account Identification:</strong> Registered email address, name (optional), and securely hashed passwords (bcrypt) for authentication and account recovery.</li>
+                <li><strong className="text-[#1c1917]">API Key Records:</strong> Cryptographic SHA-256 hashes and encrypted key records used to authenticate requests and display your provisioned key in your dashboard.</li>
+                <li><strong className="text-[#1c1917]">API Usage &amp; Quota Telemetry:</strong> Aggregate token counts (input tokens, output tokens, model name, request timestamp, HTTP status) to calculate active 5-hour rolling windows, credit balances, and consumable token quotas.</li>
+                <li><strong className="text-[#1c1917]">Order &amp; Billing Metadata:</strong> Order IDs, plan purchased, payment status, gateway transaction references, and activation timestamps.</li>
+                <li><strong className="text-[#1c1917]">Support &amp; Workspace Data:</strong> Support tickets submitted via our Customer Support Portal and any projects or chats you explicitly save inside the Orbit workspace.</li>
               </ul>
             </section>
 
@@ -196,8 +198,9 @@ export const PrivacyPage: React.FC = () => {
                 For questions regarding this policy or to request account data deletion, please contact our Data Governance desk:
               </p>
               <div className="p-4 rounded-xl bg-[#faf8f5] border border-[#e7e5e4] text-xs font-mono space-y-1 text-[#57534e]">
-                <p><strong>Privacy Inquiries:</strong> <a href="mailto:support@lightningapi.pro" className="text-[#6d28d9] underline">support@lightningapi.pro</a></p>
-                <p><strong>Operator:</strong> LightningDeals AI Infrastructure · India</p>
+                <p><strong>Brand &amp; Website:</strong> {MERCHANT_IDENTITY.brandName} ({MERCHANT_IDENTITY.websiteUrl})</p>
+                <p><strong>Legal Merchant:</strong> {MERCHANT_IDENTITY.legalMerchantName}</p>
+                <p><strong>Privacy Inquiries:</strong> <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-[#6d28d9] underline">{MERCHANT_IDENTITY.supportEmail}</a></p>
               </div>
             </section>
 

@@ -11,6 +11,12 @@ Allow: /request-quote
 Allow: /terms
 Allow: /privacy
 Allow: /refund
+Allow: /disclaimer
+Allow: /about
+Allow: /contact
+Allow: /how-it-works
+Allow: /why-us
+Allow: /faq
 
 # Block private dashboards, admin panel, and internal API endpoints
 Disallow: /admin/

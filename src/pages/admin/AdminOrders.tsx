@@ -219,6 +219,12 @@ export const AdminOrders: React.FC = () => {
                       }`}>
                         {o.fulfillmentStatus || 'NOT_FULFILLED'}
                       </span>
+                      <div className="text-[10px] text-muted mt-1">
+                        {o.fulfilledAt ? `Activated: ${new Date(o.fulfilledAt).toLocaleString()}` : 'Pending activation'}
+                      </div>
+                      <div className="text-[10px] text-muted">
+                        {o.validityDays ? `Validity: ${o.validityDays}d` : ''}{o.fulfillmentChannel ? ` · ${o.fulfillmentChannel}` : ''}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-muted whitespace-nowrap">
                       {new Date(o.createdAt).toLocaleString()}

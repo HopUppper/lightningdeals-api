@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Zap, ShieldCheck } from 'lucide-react';
+import { Zap, ShieldCheck, Building2, Mail, Globe } from 'lucide-react';
+import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const SiteFooter: React.FC = () => {
   const [systemStatus, setSystemStatus] = useState<'OPERATIONAL' | 'DEGRADED'>('OPERATIONAL');
@@ -41,8 +42,36 @@ export const SiteFooter: React.FC = () => {
             </Link>
 
             <p className="text-zinc-500 leading-relaxed max-w-sm text-xs">
-              Unified AI API Gateway delivering wholesale token economics and leading multi-provider models with drop-in IDE and SDK compatibility.
+              {MERCHANT_IDENTITY.businessDescription} Unified AI API Gateway delivering multi-provider model access with drop-in IDE and SDK compatibility.
             </p>
+
+            {/* Merchant & Business Identity (Always visible, never hidden) */}
+            <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200/90 space-y-1.5 max-w-sm text-[11px] text-zinc-600">
+              <div className="flex items-center gap-1.5 font-semibold text-zinc-950">
+                <Building2 className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                <span>{MERCHANT_IDENTITY.brandName}</span>
+              </div>
+              <p className="text-zinc-800 font-medium">
+                Operated by: <span className="font-bold text-zinc-950">{MERCHANT_IDENTITY.legalMerchantName}</span>
+              </p>
+              <p className="text-zinc-500">{MERCHANT_IDENTITY.businessDescription}</p>
+              <div className="pt-1 flex flex-col gap-1 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-zinc-600">
+                  <Globe className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <span>Website: </span>
+                  <a href={MERCHANT_IDENTITY.websiteUrl} className="text-zinc-900 font-medium hover:text-violet-700 transition-colors">
+                    {MERCHANT_IDENTITY.domain}
+                  </a>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-zinc-600">
+                  <Mail className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <span>Contact: </span>
+                  <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-zinc-900 font-medium hover:text-violet-700 transition-colors">
+                    {MERCHANT_IDENTITY.supportEmail}
+                  </a>
+                </span>
+              </div>
+            </div>
 
             {/* Operational Telemetry Badge */}
             <div className="pt-1">
@@ -131,6 +160,21 @@ export const SiteFooter: React.FC = () => {
             </span>
             <ul className="space-y-2">
               <li>
+                <Link to="/about" className="hover:text-zinc-950 transition-colors">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="hover:text-zinc-950 transition-colors">
+                  Contact Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/how-it-works" className="hover:text-zinc-950 transition-colors">
+                  How It Works &amp; Delivery
+                </Link>
+              </li>
+              <li>
                 <Link to="/why-us" className="hover:text-zinc-950 transition-colors">
                   Why LightningAPI
                 </Link>
@@ -142,7 +186,7 @@ export const SiteFooter: React.FC = () => {
               </li>
               <li>
                 <Link to="/terms" className="hover:text-zinc-950 transition-colors">
-                  Terms of Service
+                  Terms &amp; Conditions
                 </Link>
               </li>
               <li>
@@ -152,16 +196,13 @@ export const SiteFooter: React.FC = () => {
               </li>
               <li>
                 <Link to="/refund" className="hover:text-zinc-950 transition-colors">
-                  Refund Policy
+                  Refund &amp; Cancellation Policy
                 </Link>
               </li>
               <li>
-                <a
-                  href="mailto:support@lightningapi.pro"
-                  className="hover:text-zinc-950 transition-colors"
-                >
-                  Contact Support
-                </a>
+                <Link to="/disclaimer" className="hover:text-zinc-950 transition-colors">
+                  Disclaimer
+                </Link>
               </li>
             </ul>
           </div>
@@ -170,7 +211,9 @@ export const SiteFooter: React.FC = () => {
 
         {/* Bottom Bar: Copyright & Privacy SLA */}
         <div className="border-t border-zinc-200 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-400">
-          <p>© {new Date().getFullYear()} LightningAPI.pro. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} {MERCHANT_IDENTITY.brandName} ({MERCHANT_IDENTITY.domain}) · Operated by {MERCHANT_IDENTITY.legalMerchantName}. All rights reserved.
+          </p>
 
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">

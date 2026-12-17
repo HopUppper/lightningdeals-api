@@ -144,6 +144,9 @@ const CheckKeyPage = safeLazy(() => import('./pages/CheckKeyPage').then(m => ({ 
 const TermsPage = safeLazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
 const PrivacyPage = safeLazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
 const RefundPage = safeLazy(() => import('./pages/RefundPage').then(m => ({ default: m.RefundPage })));
+const AboutPage = safeLazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
+const ContactPage = safeLazy(() => import('./pages/ContactPage').then(m => ({ default: m.ContactPage })));
+const DisclaimerPage = safeLazy(() => import('./pages/DisclaimerPage').then(m => ({ default: m.DisclaimerPage })));
 const HowItWorksPage = safeLazy(() => import('./pages/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })));
 const WhyUsPage = safeLazy(() => import('./pages/WhyUsPage').then(m => ({ default: m.WhyUsPage })));
 const DemoPage = safeLazy(() => import('./pages/DemoPage').then(m => ({ default: m.DemoPage })));
@@ -270,6 +273,11 @@ export function App() {
                 <Route path="/privacy-policy" element={<PrivacyPage />} />
                 <Route path="/refund" element={<RefundPage />} />
                 <Route path="/refund-policy" element={<RefundPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/about-us" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/contact-us" element={<ContactPage />} />
+                <Route path="/disclaimer" element={<DisclaimerPage />} />
                 <Route path="/rewards" element={<Navigate to="/dashboard/rewards" replace />} />
                 <Route path="/orbit" element={<Navigate to="/dashboard/orbit" replace />} />
                 <Route path="/studio" element={<Navigate to="/dashboard/studio" replace />} />

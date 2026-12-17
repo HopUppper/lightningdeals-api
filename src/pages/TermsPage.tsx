@@ -16,10 +16,11 @@ import {
 import { ElectricNavbar } from '../components/ElectricNavbar';
 import { ElectricFooter } from '../components/ElectricFooter';
 import { usePlans } from '../context/PlansContext';
+import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const TermsPage: React.FC = () => {
   const { plans } = usePlans();
-  const lastUpdatedDate = 'October 10, 2026';
+  const lastUpdatedDate = 'December 17, 2026';
 
   return (
     <div className="min-h-screen bg-[#faf8f5] text-[#1c1917] flex flex-col font-sans selection:bg-[#6d28d9]/10 selection:text-[#6d28d9]">
@@ -70,13 +71,13 @@ export const TermsPage: React.FC = () => {
             <section id="term-1" className="space-y-3 scroll-mt-24">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <Scale className="w-4 h-4 text-[#6d28d9]" />
-                <span>1. Introduction &amp; Gateway Scope</span>
+                <span>1. Introduction &amp; Legal Merchant Identity</span>
               </h2>
               <p>
-                Welcome to <strong>LightningAPI.pro</strong> (operated by LightningDeals AI Infrastructure, "we", "us", or "our"). LightningAPI.pro operates an independent, high-performance API gateway engineered to provide drop-in Anthropic Messages API compatible inference to supported models.
+                Welcome to <strong>{MERCHANT_IDENTITY.brandName}</strong> (<code className="font-mono text-[#1c1917]">{MERCHANT_IDENTITY.websiteUrl}</code>), operated by legal merchant <strong>{MERCHANT_IDENTITY.legalMerchantName}</strong> ("we", "us", or "our"). {MERCHANT_IDENTITY.brandName} provides {MERCHANT_IDENTITY.businessDescription} Our platform delivers digital API access, developer workspace tools, and API-compatible inference routing across supported AI model families.
               </p>
               <p>
-                By creating an account, claiming a trial pass, purchasing a capacity plan, or generating an API request through <code className="font-mono text-[#1c1917]">https://lightningapi.pro</code>, you agree to be legally bound by these Terms of Service ("Terms"). If you do not agree to these Terms, you must not use or access our gateway.
+                All products sold on this website are purely digital services delivered electronically through your customer account and API credentials. By creating an account, claiming a trial pass, purchasing a plan, or generating an API request through <code className="font-mono text-[#1c1917]">{MERCHANT_IDENTITY.websiteUrl}</code>, you agree to be legally bound by these Terms &amp; Conditions ("Terms"). If you do not agree to these Terms, you must not use or access our services.
               </p>
             </section>
 
@@ -107,27 +108,32 @@ export const TermsPage: React.FC = () => {
               </ul>
             </section>
 
-            {/* 4. Capacity Plans & 5-Hour Window */}
+            {/* 4. Service Plans, Quotas & Subscription Validity */}
             <section id="term-4" className="space-y-3 scroll-mt-24">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <Server className="w-4 h-4 text-[#6d28d9]" />
-                <span>4. Capacity Plans &amp; 5-Hour Continuous Rolling Window</span>
+                <span>4. Service Plans, Usage Quotas &amp; Subscription Validity</span>
               </h2>
               <p>
-                LightningAPI.pro offers digital capacity packages calculated using a continuous 5-hour rolling mathematical allowance:
+                LightningAPI offers digital API access under three distinct billing structures across five plan categories:
+              </p>
+              <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#57534e]">
+                <li><strong>5-Hour Rolling-Window Plans (Claude Max):</strong> Fixed-duration subscriptions (e.g., 30 days or 365 days) with a continuous 5-hour rolling token allowance. Tokens used within a 5-hour window replenish automatically as prior usage ages past 300 minutes.</li>
+                <li><strong>API Credit Plans (Claude + OpenAI):</strong> Prepaid API credit balances deducted per request based on model token rates.</li>
+                <li><strong>Consumable Token Plans (OpenAI, Claude, Local Models):</strong> Fixed consumable token allocations for the designated model family.</li>
+              </ul>
+              <p className="text-xs text-[#57534e]">
+                <strong>Validity, Expiry &amp; Rate Limits:</strong> Each plan is subject to its stated validity period (for rolling-window subscriptions, access expires at the end of the 30-day or 365-day term unless renewed) and applicable requests-per-minute (RPM) rate limits shown at purchase and in your Customer Dashboard. We do not market or sell "unlimited" or "lifetime" passes.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-[#faf8f5] rounded-xl border border-[#e7e5e4] text-xs font-mono">
-                {plans.map((p) => (
+                {plans.slice(0, 6).map((p) => (
                   <div key={p.id} className="p-3 bg-white rounded-lg border border-[#e7e5e4]">
                     <p className="font-bold text-[#6d28d9]">{p.name} (₹{p.priceInr.toLocaleString()})</p>
-                    <p className="text-[#78716c]">Capacity: {p.tokenDisplay}</p>
+                    <p className="text-[#78716c]">Allocation: {p.tokenDisplay}</p>
                     <p className="text-[#78716c]">Validity: {p.validityDays} Days</p>
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-[#78716c]">
-                <strong>No "Unlimited" Representation:</strong> We do not market or sell "unlimited" or "lifetime" token passes. All packages enforce high-precision mathematical rolling quotas. Tokens roll back into available headroom exactly 5 hours (300 minutes) after generation. Unused capacity does not accumulate beyond the plan's ceiling.
-              </p>
             </section>
 
             {/* 5. Payments & Prepaid Terms */}
@@ -141,19 +147,22 @@ export const TermsPage: React.FC = () => {
               </p>
             </section>
 
-            {/* 6. Acceptable Use & Anti-Abuse */}
+            {/* 6. Acceptable Use, Suspension & Termination */}
             <section id="term-6" className="space-y-3 scroll-mt-24">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <span>6. Acceptable Use &amp; Anti-Abuse Policy</span>
+                <span>6. Acceptable Use, Suspension &amp; Termination</span>
               </h2>
               <p>Customers agree to use the service in compliance with all applicable laws and agree NOT to:</p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#57534e]">
-                <li>Attempt to bypass, manipulate, or tamper with token counters or rate-limiting middleware.</li>
+                <li>Attempt to bypass, manipulate, or tamper with token counters, quota enforcement, or rate-limiting middleware.</li>
                 <li>Resell, redistribute, or publicly broker access to private API keys without prior written authorization.</li>
                 <li>Conduct denial-of-service (DoS) attacks, flood requests, or compromise platform infrastructure.</li>
                 <li>Generate content prohibited by law, including malware, unauthorized surveillance, or abusive material.</li>
               </ul>
+              <p className="text-xs text-[#57534e]">
+                <strong>Suspension &amp; Termination:</strong> We reserve the right to temporarily suspend or permanently terminate an account or API key if we detect abuse, fraudulent payment activity, security compromise, or material breach of these Terms. You may discontinue using the service or request account closure at any time via support.
+              </p>
             </section>
 
             {/* 7. Upstream Providers Disclaimer */}
@@ -207,14 +216,15 @@ export const TermsPage: React.FC = () => {
             <section id="term-11" className="space-y-3 scroll-mt-24 border-t border-[#e7e5e4] pt-6">
               <h2 className="text-sm sm:text-base font-bold text-[#1c1917] flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-[#6d28d9]" />
-                <span>11. Governing Law &amp; Legal Notices</span>
+                <span>11. Governing Law, Dispute Resolution &amp; Legal Notices</span>
               </h2>
               <p>
-                These Terms of Service are governed by and construed in accordance with the laws of <strong>India</strong>. Any disputes arising hereunder shall be subject to the exclusive jurisdiction of the competent courts in India.
+                These Terms of Service are governed by and construed in accordance with the laws of <strong>India</strong>. If you have any billing, service, or legal dispute, please contact us first at <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-[#6d28d9] underline">{MERCHANT_IDENTITY.supportEmail}</a> with your Order ID so we can resolve the matter promptly. Any unresolved disputes shall be subject to the exclusive jurisdiction of the competent courts in India.
               </p>
               <div className="p-4 rounded-xl bg-[#faf8f5] border border-[#e7e5e4] text-xs font-mono space-y-1 text-[#57534e]">
-                <p><strong>Official Legal Inquiries:</strong> <a href="mailto:support@lightningapi.pro" className="text-[#6d28d9] underline">support@lightningapi.pro</a></p>
-                <p><strong>Operator:</strong> LightningDeals AI Infrastructure · India</p>
+                <p><strong>Brand &amp; Website:</strong> {MERCHANT_IDENTITY.brandName} ({MERCHANT_IDENTITY.websiteUrl})</p>
+                <p><strong>Legal Merchant:</strong> {MERCHANT_IDENTITY.legalMerchantName}</p>
+                <p><strong>Official Support &amp; Legal Inquiries:</strong> <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-[#6d28d9] underline">{MERCHANT_IDENTITY.supportEmail}</a></p>
               </div>
             </section>
 

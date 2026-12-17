@@ -24,6 +24,9 @@ import { QuoteRequestPage } from '../src/pages/QuoteRequestPage';
 import { TermsPage } from '../src/pages/TermsPage';
 import { PrivacyPage } from '../src/pages/PrivacyPage';
 import { RefundPage } from '../src/pages/RefundPage';
+import { AboutPage } from '../src/pages/AboutPage';
+import { ContactPage } from '../src/pages/ContactPage';
+import { DisclaimerPage } from '../src/pages/DisclaimerPage';
 import { WebsiteBuilderLanding } from '../src/pages/WebsiteBuilderLanding';
 
 const distDir = path.resolve(process.cwd(), 'dist');
@@ -294,8 +297,29 @@ const routes: RouteConfig[] = [
     path: '/refund-policy',
     outFile: 'refund-policy.html',
     component: RefundPage,
-    title: 'Refund & Cancellation Policy — Lightning Deals',
-    description: 'Refund and cancellation policy for Lightning Deals digital subscriptions and token packages.',
+    title: 'Refund & Cancellation Policy — LightningAPI (SIDH PRAKASH JAIN)',
+    description: 'Refund and cancellation policy for LightningAPI digital subscriptions, API credits, and token packages.',
+  },
+  {
+    path: '/about',
+    outFile: 'about.html',
+    component: AboutPage,
+    title: 'About Us — LightningAPI (Operated by SIDH PRAKASH JAIN)',
+    description: 'Learn about LightningAPI, operated by SIDH PRAKASH JAIN, providing AI API Gateway and Digital Technology Services.',
+  },
+  {
+    path: '/contact',
+    outFile: 'contact.html',
+    component: ContactPage,
+    title: 'Contact Us — LightningAPI Support & Merchant Information',
+    description: 'Contact LightningAPI (operated by SIDH PRAKASH JAIN) for customer support, order verification, and billing inquiries.',
+  },
+  {
+    path: '/disclaimer',
+    outFile: 'disclaimer.html',
+    component: DisclaimerPage,
+    title: 'Disclaimer — LightningAPI (SIDH PRAKASH JAIN)',
+    description: 'Service and third-party AI model infrastructure disclaimer for LightningAPI.',
   },
 ];
 

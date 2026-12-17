@@ -9,7 +9,8 @@ import { PromotionalOfferBanner } from '../components/PromotionalOfferBanner';
 import { PromotionalOfferModal } from '../components/PromotionalOfferModal';
 import { SupportWidget } from '../components/SupportWidget';
 import { Link } from 'react-router-dom';
-import { Zap, Sparkles } from 'lucide-react';
+import { Zap, Sparkles, ShieldCheck, Key, Clock, LifeBuoy } from 'lucide-react';
+import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const PricingPage: React.FC = () => {
   return (
@@ -49,6 +50,55 @@ export const PricingPage: React.FC = () => {
 
         {/* Real-time Dynamic Capacity Plans Section */}
         <ElectricCapacitySection />
+
+        {/* Service & Plan Transparency (Digital Delivery & Billing Clarity) */}
+        <section className="py-12 sm:py-14 bg-white border-b border-zinc-200">
+          <div className="max-w-5xl mx-auto px-5 sm:px-8 space-y-6">
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-violet-700">
+                Service &amp; Delivery Transparency
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight">
+                What You Receive &amp; How Each Plan Works
+              </h2>
+              <p className="text-xs sm:text-sm text-zinc-600 max-w-3xl">
+                All plans on {MERCHANT_IDENTITY.brandName} (operated by {MERCHANT_IDENTITY.legalMerchantName}) are digital API services delivered electronically to your account—no physical shipping is involved.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-zinc-950">
+                  <Clock className="w-4 h-4 text-violet-600" />
+                  <span>Plan Types &amp; Validity</span>
+                </div>
+                <p className="text-zinc-600 leading-relaxed">
+                  <strong>Claude Max</strong> plans provide a 5-hour rolling token window for 30 or 365 days. <strong>Claude + OpenAI Credit</strong> plans provide prepaid API credit balances. <strong>OpenAI, Claude &amp; Local Model Token</strong> plans provide fixed consumable token packs. Applicable RPM rate limits and validity are shown on each plan card.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-zinc-950">
+                  <Key className="w-4 h-4 text-violet-600" />
+                  <span>Activation &amp; Digital Delivery</span>
+                </div>
+                <p className="text-zinc-600 leading-relaxed">
+                  Upon payment confirmation, your order is recorded and automated provisioning activates your plan and issues a dedicated API key (<code className="font-mono text-zinc-900">ld_live_...</code>) in <strong>Dashboard → Orders &amp; Receipts</strong> and <strong>API Keys</strong>.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-zinc-950">
+                  <LifeBuoy className="w-4 h-4 text-violet-600" />
+                  <span>Support &amp; Refund Protection</span>
+                </div>
+                <p className="text-zinc-600 leading-relaxed">
+                  Need activation help or billing assistance? Email <a href={`mailto:${MERCHANT_IDENTITY.supportEmail}`} className="text-violet-700 underline font-medium">{MERCHANT_IDENTITY.supportEmail}</a>, open a ticket in your dashboard, or review our <Link to="/refund" className="text-violet-700 underline font-medium">Refund Policy</Link> and <Link to="/how-it-works" className="text-violet-700 underline font-medium">Delivery Guide</Link>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Token Reservoir Simulator */}
         <ElectricReservoirSimulator />

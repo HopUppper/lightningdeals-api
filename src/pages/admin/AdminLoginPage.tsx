@@ -156,17 +156,17 @@ export const AdminLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#fbfbfa] text-[#111827] flex flex-col justify-center items-center px-4 py-8 sm:py-12 font-sans selection:bg-violet-500/20 selection:text-violet-900">
-      <div className="w-full max-w-md bg-white border border-[#e5e7eb] rounded-2xl shadow-sm p-6 sm:p-10 space-y-6">
+    <div className="min-h-screen ax-bg-grid text-[#18181B] flex flex-col justify-center items-center px-4 py-8 sm:py-12 font-sans selection:bg-violet-500/20 selection:text-violet-900">
+      <div className="w-full max-w-md bg-white border border-zinc-200 rounded-2xl shadow-[0_1px_3px_rgba(24,24,27,0.05)] p-6 sm:p-10 space-y-6">
         {/* Header Icon & Title */}
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-[#0f172a] text-white flex items-center justify-center mx-auto shadow-sm">
-            <Shield className="w-6 h-6 text-violet-400" />
+        <div className="text-center space-y-2.5">
+          <div className="w-11 h-11 rounded-xl bg-[#6D28D9] border-2 border-[#18181B] text-white flex items-center justify-center mx-auto shadow-[2px_2px_0_0_#18181B]">
+            <Shield className="w-5 h-5 text-white" />
           </div>
-          <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#f4f4f0] border border-[#e5e7eb] text-[11px] font-semibold text-[#4b5563] uppercase tracking-wider">
-            {isBootstrapMode ? 'Initial Setup' : 'Control Center'}
+          <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[11px] font-medium text-zinc-600">
+            {isBootstrapMode ? 'Initial Setup' : 'LightningAPI Admin'}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111827]">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 font-display">
             {isBootstrapMode ? 'Initialize Admin' : 'Admin Sign In'}
           </h1>
           <p className="text-xs text-[#6b7280] max-w-xs mx-auto">

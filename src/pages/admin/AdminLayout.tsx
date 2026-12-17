@@ -107,9 +107,9 @@ export const AdminLayout: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8F8FA] text-[#18181B] flex flex-col font-sans antialiased">
+    <div className="min-h-screen ax-bg-grid text-[#18181B] flex flex-col font-sans antialiased">
       {/* Top Bar */}
-      <header className="h-16 border-b border-zinc-200 bg-white sticky top-0 z-40 px-5 sm:px-8 flex items-center justify-between gap-4">
+      <header className="h-16 border-b border-zinc-200/90 bg-white/95 backdrop-blur-sm sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -269,11 +269,11 @@ export const AdminLayout: React.FC = () => {
         <aside
           className={`${
             mobileMenuOpen ? 'block' : 'hidden'
-          } md:block space-y-4 bg-white p-3.5 rounded-2xl border border-zinc-200 shadow-xs md:sticky md:top-20`}
+          } md:block space-y-4 bg-white p-3 rounded-2xl border border-zinc-200/90 shadow-[0_1px_2px_rgba(24,24,27,0.04)] md:sticky md:top-20`}
         >
           {navGroups.map((group) => (
-            <div key={group.title} className="space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-2.5 py-1 font-mono">
+            <div key={group.title} className="space-y-0.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 px-2.5 py-1.5 font-sans">
                 {group.title}
               </p>
               {group.items.map((item) => (
@@ -282,23 +282,23 @@ export const AdminLayout: React.FC = () => {
                   to={item.path}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                    `flex items-center justify-between px-3 py-2 rounded-xl text-[13px] transition-all ${
                       isActive
-                        ? 'bg-[#6D28D9] text-white font-semibold shadow-2xs'
-                        : 'text-[#52525B] hover:text-[#18181B] hover:bg-[#F8F8FA]'
+                        ? 'bg-violet-50 text-[#6D28D9] font-semibold border border-violet-200/70'
+                        : 'text-zinc-600 font-medium hover:text-zinc-950 hover:bg-[#FAF9F7] border border-transparent'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
                       <div className="flex items-center gap-2.5">
-                        <item.icon className="w-4 h-4 shrink-0" />
+                        <item.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#6D28D9]' : 'text-zinc-400'}`} />
                         <span>{item.name}</span>
                       </div>
                       {item.badge && (
                         <span
-                          className={`text-[9.5px] px-1.5 py-0.5 rounded-md font-mono font-bold ${
-                            isActive ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-600'
+                          className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
+                            isActive ? 'bg-violet-100 text-[#6D28D9]' : 'bg-zinc-100 text-zinc-500'
                           }`}
                         >
                           {item.badge}
@@ -313,7 +313,7 @@ export const AdminLayout: React.FC = () => {
         </aside>
 
         {/* Content Outlet */}
-        <main className="min-w-0">
+        <main className="min-w-0 admin-shell">
           <Outlet />
         </main>
       </div>

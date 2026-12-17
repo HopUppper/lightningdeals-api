@@ -802,3 +802,46 @@ pre::-webkit-scrollbar-thumb:hover {
   font-size: clamp(0.9rem, 2vw, 1.125rem);
   line-height: 1.45;
 }
+
+/* ============================================================================
+   ADMIN CONSOLE EDITORIAL UNIFICATION
+   ============================================================================ */
+.admin-shell h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.admin-shell h2,
+.admin-shell h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.admin-shell .technical-panel {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+.admin-shell .ui-button-primary,
+.admin-shell .ui-button-secondary,
+.admin-shell .ui-button-brand {
+  font-family: var(--font-sans);
+  border-radius: 10px;
+  min-height: 36px;
+}
+
+.admin-shell table th {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: #71717a;
+}
+
+.admin-shell table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.admin-shell table tbody tr:hover {
+  background-color: #faf9f7;
+}

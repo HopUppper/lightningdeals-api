@@ -95,52 +95,42 @@ export const AdminOverview: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-7 font-sans">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-accent font-bold bg-accent/10 px-2 py-0.5 rounded border border-accent/20">
-              CORE METRICS CLUSTER
-            </span>
-            <span className="text-xs text-muted font-mono">NODE HEALTH: OPTIMAL</span>
-          </div>
-          <h1 className="text-2xl font-bold text-fg tracking-tight">Operations Dashboard</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <p className="text-xs text-muted">
-              Live metrics for prepaid orders, active developer keys, token ledger balances, and vendor connectivity.
-            </p>
+          <div className="flex items-center gap-2.5 mb-1">
+            <h1 className="text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight font-display">
+              Operations Overview
+            </h1>
             {lastUpdated && (
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                updateError
-                  ? 'bg-rose-500/10 border-rose-500/20 text-rose-600'
-                  : 'bg-accent/10 border-accent/20 text-accent'
-              }`}>
-                {updateError ? `Update Failed` : `Live: ${lastUpdated} (15s polling)`}
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
+                  updateError
+                    ? 'bg-rose-50 border-rose-200 text-rose-700'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${updateError ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                {updateError ? 'Update failed' : `Live · ${lastUpdated}`}
               </span>
             )}
           </div>
+          <p className="text-sm text-zinc-500">
+            Prepaid orders, active developer keys, token balances, and upstream provider capacity.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-          <Link to="/deez/plans?action=new" className="ui-button-primary text-xs py-2 px-3 gap-1.5 font-mono font-bold">
-            <span>+ New Plan</span>
-          </Link>
-          <Link to="/deez/pricing" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
-            <span>Edit Prices</span>
-          </Link>
-          <Link to="/deez/providers?action=new" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
-            <span>+ Add Supplier</span>
-          </Link>
-          <Link to="/deez/fulfillment" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
+          <Link to="/deez/fulfillment" className="ui-button-primary text-xs px-3.5 gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Fulfillment Queue</span>
           </Link>
-          <Link to="/deez/orders" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
-            <Layers className="w-3.5 h-3.5" />
+          <Link to="/deez/orders" className="ui-button-secondary text-xs px-3.5 gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-zinc-500" />
             <span>Orders</span>
           </Link>
-          <Link to="/deez/keys" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
+          <Link to="/deez/keys" className="ui-button-secondary text-xs px-3.5 gap-1.5">
             <span>+ Create Key</span>
           </Link>
         </div>
@@ -148,31 +138,30 @@ export const AdminOverview: React.FC = () => {
 
       {/* Action Center Banner */}
       {actionCenter.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> Action Center ({actionCenter.length} items requiring attention)
-            </h2>
-          </div>
+        <div className="space-y-2.5">
+          <h2 className="text-sm font-semibold text-zinc-900 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <span>Needs Attention ({actionCenter.length})</span>
+          </h2>
 
           <div className="grid grid-cols-1 gap-2">
             {actionCenter.map((item) => (
               <Link
                 key={item.id}
                 to={item.actionUrl}
-                className={`p-3.5 rounded-panel border text-xs flex items-center justify-between gap-3 transition-colors ${
-                  item.type === 'critical' ? 'bg-rose-500/10 border-rose-500/30 text-rose-700' :
-                  item.type === 'warning' ? 'bg-amber-500/10 border-amber-500/30 text-amber-800' :
-                  'bg-accent/10 border-accent/30 text-accent'
+                className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 transition-colors ${
+                  item.type === 'critical' ? 'bg-rose-50/80 border-rose-200 text-rose-800 hover:bg-rose-50' :
+                  item.type === 'warning' ? 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-50' :
+                  'bg-violet-50/70 border-violet-200 text-violet-900 hover:bg-violet-50'
                 }`}
               >
                 <div className="space-y-0.5">
-                  <p className="font-bold text-fg">{item.title}</p>
-                  <p className="text-[11px] font-mono text-muted">{item.subtitle}</p>
+                  <p className="font-semibold text-zinc-950 text-sm">{item.title}</p>
+                  <p className="text-xs text-zinc-600">{item.subtitle}</p>
                 </div>
-                <span className="px-2.5 py-1 bg-bg border border-border rounded text-[11px] font-bold font-mono text-fg shrink-0 shadow-xs flex items-center gap-1">
+                <span className="px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs font-medium text-zinc-800 shrink-0 shadow-2xs flex items-center gap-1">
                   <span>Resolve</span>
-                  <ArrowUpRight className="w-3 h-3 text-muted" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400" />
                 </span>
               </Link>
             ))}
@@ -182,52 +171,60 @@ export const AdminOverview: React.FC = () => {
 
       {/* KPI Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="technical-panel p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Prepaid Revenue</span>
-            <div className="p-1 rounded bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-              <DollarSign className="w-4 h-4" />
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:border-zinc-300 transition-colors flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500">Prepaid Revenue</span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center">
+              <DollarSign className="w-3.5 h-3.5" />
             </div>
           </div>
-          <p className="text-2xl font-bold font-mono text-fg tabular-nums">₹{(overview?.revenueInr || 0).toLocaleString()}</p>
-          <p className="text-xs text-muted font-mono">
-            {overview?.totalOrders || 0} paid ({overview?.pendingOrders || 0} pending)
+          <p className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            ₹{(overview?.revenueInr || 0).toLocaleString()}
+          </p>
+          <p className="text-xs text-zinc-500 tabular-nums">
+            {overview?.totalOrders || 0} paid · {overview?.pendingOrders || 0} pending
           </p>
         </div>
 
-        <div className="technical-panel p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Active Customers</span>
-            <div className="p-1 rounded bg-accent/10 text-accent border border-accent/20">
-              <Users className="w-4 h-4" />
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:border-zinc-300 transition-colors flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500">Active Customers</span>
+            <div className="w-7 h-7 rounded-lg bg-violet-50 text-[#6D28D9] border border-violet-200/70 flex items-center justify-center">
+              <Users className="w-3.5 h-3.5" />
             </div>
           </div>
-          <p className="text-2xl font-bold font-mono text-fg tabular-nums">{overview?.totalUsers || 0}</p>
-          <p className="text-xs text-accent font-mono font-semibold">
-            {overview?.activeUsers || 0} accounts ({overview?.activeKeys || 0} keys)
+          <p className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {overview?.totalUsers || 0}
+          </p>
+          <p className="text-xs text-[#6D28D9] font-medium tabular-nums">
+            {overview?.activeUsers || 0} accounts · {overview?.activeKeys || 0} active keys
           </p>
         </div>
 
-        <div className="technical-panel p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Tokens Used Today</span>
-            <div className="p-1 rounded bg-accent/10 text-accent border border-accent/20">
-              <Zap className="w-4 h-4" />
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:border-zinc-300 transition-colors flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500">Tokens Used Today</span>
+            <div className="w-7 h-7 rounded-lg bg-violet-50 text-[#6D28D9] border border-violet-200/70 flex items-center justify-center">
+              <Zap className="w-3.5 h-3.5" />
             </div>
           </div>
-          <p className="text-2xl font-bold font-mono text-fg tabular-nums">{formatTokens(overview?.tokensUsedToday)}</p>
-          <p className="text-xs text-muted font-mono">5h Window: {formatTokens(overview?.tokensUsedThisWindow)}</p>
+          <p className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {formatTokens(overview?.tokensUsedToday)}
+          </p>
+          <p className="text-xs text-zinc-500 tabular-nums">5h window: {formatTokens(overview?.tokensUsedThisWindow)}</p>
         </div>
 
-        <div className="technical-panel p-5 flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider">Gateway Requests</span>
-            <div className="p-1 rounded bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-              <Activity className="w-4 h-4" />
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] hover:border-zinc-300 transition-colors flex flex-col justify-between space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-500">Gateway Requests</span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center">
+              <Activity className="w-3.5 h-3.5" />
             </div>
           </div>
-          <p className="text-2xl font-bold font-mono text-fg tabular-nums">{(overview?.requestsToday || 0).toLocaleString()}</p>
-          <p className="text-xs text-muted font-mono">All-Time: {(overview?.totalRequests || 0).toLocaleString()}</p>
+          <p className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {(overview?.requestsToday || 0).toLocaleString()}
+          </p>
+          <p className="text-xs text-zinc-500 tabular-nums">All-time: {(overview?.totalRequests || 0).toLocaleString()}</p>
         </div>
       </div>
 
@@ -235,64 +232,63 @@ export const AdminOverview: React.FC = () => {
       {subMetrics && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex items-center gap-2">
-              <Zap className="w-3.5 h-3.5 text-accent" />
-              <span>Fulfillment Pipeline & Subscription Lifecycle</span>
+            <h2 className="text-sm font-semibold text-zinc-900">
+              Fulfillment &amp; Subscriptions
             </h2>
-            <Link to="/deez/fulfillment" className="text-xs text-accent font-mono font-bold hover:underline">
+            <Link to="/deez/fulfillment" className="text-xs text-[#6D28D9] font-medium hover:underline">
               Open Fulfillment Queue →
             </Link>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="technical-panel p-4 space-y-2">
-              <span className="text-[10px] font-mono uppercase text-muted font-bold">Fulfillment Status</span>
-              <div className="space-y-1 text-xs font-mono">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-2.5">
+              <span className="text-xs font-medium text-zinc-500 block">Fulfillment Status</span>
+              <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-muted">Completed today:</span>
-                  <span className="font-bold text-emerald-600 tabular-nums">{subMetrics.fulfillment?.completedToday || 0}</span>
+                  <span className="text-zinc-500">Completed today</span>
+                  <span className="font-semibold text-emerald-600 tabular-nums">{subMetrics.fulfillment?.completedToday || 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Pending:</span>
-                  <span className="font-bold text-amber-600 tabular-nums">{subMetrics.fulfillment?.pending || 0}</span>
+                  <span className="text-zinc-500">Pending</span>
+                  <span className="font-semibold text-amber-600 tabular-nums">{subMetrics.fulfillment?.pending || 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Failed:</span>
-                  <span className="font-bold text-rose-600 tabular-nums">{subMetrics.fulfillment?.failed || 0}</span>
+                  <span className="text-zinc-500">Failed</span>
+                  <span className="font-semibold text-rose-600 tabular-nums">{subMetrics.fulfillment?.failed || 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Manual review:</span>
-                  <span className="font-bold text-accent tabular-nums">{subMetrics.fulfillment?.manualReview || 0}</span>
+                  <span className="text-zinc-500">Manual review</span>
+                  <span className="font-semibold text-[#6D28D9] tabular-nums">{subMetrics.fulfillment?.manualReview || 0}</span>
                 </div>
               </div>
             </div>
 
-            <div className="technical-panel p-4 space-y-2">
-              <span className="text-[10px] font-mono uppercase text-muted font-bold">Active Subscriptions</span>
-              <p className="text-2xl font-bold text-emerald-600 font-mono tabular-nums">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex flex-col justify-between space-y-2">
+              <span className="text-xs font-medium text-zinc-500">Active Subscriptions</span>
+              <p className="text-2xl font-bold font-display text-emerald-600 tabular-nums">
                 {subMetrics.subscriptions?.active || 0}
               </p>
-              <p className="text-[11px] text-muted font-mono">Currently active entitlements</p>
+              <p className="text-xs text-zinc-500">Currently active entitlements</p>
             </div>
 
-            <div className="technical-panel p-4 space-y-2">
-              <span className="text-[10px] font-mono uppercase text-muted font-bold">Expiring in 7 Days</span>
-              <p className="text-2xl font-bold text-amber-600 font-mono tabular-nums">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex flex-col justify-between space-y-2">
+              <span className="text-xs font-medium text-zinc-500">Expiring in 7 Days</span>
+              <p className="text-2xl font-bold font-display text-amber-600 tabular-nums">
                 {subMetrics.subscriptions?.expiringIn7Days || 0}
               </p>
-              <p className="text-[11px] text-muted font-mono">Renewal reminder triggers</p>
+              <p className="text-xs text-zinc-500">Renewal reminder triggers</p>
             </div>
 
-            <div className="technical-panel p-4 space-y-2">
-              <span className="text-[10px] font-mono uppercase text-muted font-bold">Expired / Low Stock</span>
-              <div className="space-y-1 text-xs font-mono">
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-2.5">
+              <span className="text-xs font-medium text-zinc-500 block">Expired &amp; Low Stock</span>
+              <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-muted">Expired:</span>
-                  <span className="font-bold text-rose-600 tabular-nums">{subMetrics.subscriptions?.expired || 0}</span>
+                  <span className="text-zinc-500">Expired</span>
+                  <span className="font-semibold text-rose-600 tabular-nums">{subMetrics.subscriptions?.expired || 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted">Low stock alerts:</span>
-                  <span className="font-bold text-amber-600 tabular-nums">{subMetrics.lowStock?.length || 0}</span>
+                  <span className="text-zinc-500">Low stock alerts</span>
+                  <span className="font-semibold text-amber-600 tabular-nums">{subMetrics.lowStock?.length || 0}</span>
                 </div>
               </div>
             </div>
@@ -302,96 +298,98 @@ export const AdminOverview: React.FC = () => {
 
       {/* Upstream Vendor Capacity & 5-Hour Rolling Key Telemetry */}
       {overview?.masterVendorCapacity && (
-        <div className="technical-panel p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-600 flex items-center justify-center font-bold">
-                <RefreshCw className="w-4 h-4 animate-spin-slow" />
+        <div className="bg-white rounded-2xl border border-zinc-200 shadow-[0_1px_2px_rgba(24,24,27,0.04)] overflow-hidden">
+          <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-violet-50 border border-violet-200/70 text-[#6D28D9] flex items-center justify-center shrink-0">
+                <RefreshCw className="w-4 h-4" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-fg">
-                    Vendor Master API Key Status ({overview.masterVendorCapacity.providerName})
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm font-semibold text-zinc-950">
+                    Upstream Capacity — {overview.masterVendorCapacity.providerName}
                   </h3>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-violet-500/10 text-violet-600 border border-violet-500/20">
-                    {overview.masterVendorCapacity.windowHours || 5}H ROLLING REFRESH ACTIVE
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {overview.masterVendorCapacity.windowHours || 5}h rolling refresh
                   </span>
                 </div>
-                <p className="text-[11px] text-muted">
-                  Vendor key automatically refreshes every {overview.masterVendorCapacity.windowHours || 5} hours on a continuous sliding window model.
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Automatically replenishes every {overview.masterVendorCapacity.windowHours || 5} hours on a sliding window.
                 </p>
               </div>
             </div>
 
             <Link
               to="/deez/providers"
-              className="text-xs font-mono font-bold text-accent hover:underline flex items-center gap-1 self-start sm:self-auto"
+              className="text-xs font-medium text-[#6D28D9] hover:underline flex items-center gap-1 self-start sm:self-auto shrink-0"
             >
-              <span>Manage Upstream Providers</span>
+              <span>Manage Providers</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
-            <div className="p-3.5 rounded-control bg-bg border border-border space-y-1">
-              <span className="text-[10px] text-muted uppercase font-bold">Rolling Window Allowance</span>
-              <p className="text-xl font-bold text-fg">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-100">
+            <div className="p-5 space-y-1">
+              <span className="text-xs font-medium text-zinc-500">Rolling Window Allowance</span>
+              <p className="text-xl font-bold font-display text-zinc-950 tabular-nums">
                 {formatTokens(overview.masterVendorCapacity.windowAllowance || 5000000)} / {overview.masterVendorCapacity.windowHours || 5}h
               </p>
-              <p className="text-[10px] text-muted">Supplied by vendor master key</p>
+              <p className="text-xs text-zinc-500">Supplied by master key</p>
             </div>
 
-            <div className="p-3.5 rounded-control bg-bg border border-border space-y-1">
-              <span className="text-[10px] text-muted uppercase font-bold">Available in Current 5h Window</span>
-              <p className="text-xl font-bold text-emerald-600">
+            <div className="p-5 space-y-1">
+              <span className="text-xs font-medium text-zinc-500">Available in Current Window</span>
+              <p className="text-xl font-bold font-display text-emerald-600 tabular-nums">
                 {formatTokens(overview.masterVendorCapacity.availableTokens || 0)}
               </p>
-              <p className="text-[10px] text-muted">Active headroom for customer completions</p>
+              <p className="text-xs text-zinc-500">Active headroom for completions</p>
             </div>
 
-            <div className="p-3.5 rounded-control bg-bg border border-border space-y-1">
-              <span className="text-[10px] text-muted uppercase font-bold">Consumed in Window (Rolling)</span>
-              <p className="text-xl font-bold text-amber-600">
+            <div className="p-5 space-y-1">
+              <span className="text-xs font-medium text-zinc-500">Consumed in Window</span>
+              <p className="text-xl font-bold font-display text-amber-600 tabular-nums">
                 {formatTokens(overview.masterVendorCapacity.windowTokensUsed || overview.tokensUsedThisWindow || 0)}
               </p>
-              <p className="text-[10px] text-muted">Tokens replenish 5 hours after generation</p>
+              <p className="text-xs text-zinc-500">Replenishes 5 hours after generation</p>
             </div>
           </div>
         </div>
       )}
 
       {/* Health & Vendor Status Cards */}
-      <div className="grid sm:grid-cols-4 gap-4">
-        <div className="technical-panel p-5 flex items-center justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Vendor Connectivity</p>
-            <p className="text-base font-bold font-mono text-fg mt-1 uppercase">{overview?.vendorStatus || 'HEALTHY'}</p>
+            <p className="text-xs font-medium text-zinc-500">Vendor Connectivity</p>
+            <p className="text-base font-bold font-display text-zinc-950 mt-1 capitalize">
+              {(overview?.vendorStatus || 'Healthy').toLowerCase()}
+            </p>
           </div>
-          <Server className="w-5 h-5 text-accent opacity-80" />
+          <Server className="w-5 h-5 text-[#6D28D9] opacity-80" />
         </div>
 
-        <div className="technical-panel p-5 flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Open Tickets</p>
-            <p className="text-base font-bold font-mono text-amber-600 mt-1 tabular-nums">{overview?.openSupportTickets || 0}</p>
+            <p className="text-xs font-medium text-zinc-500">Open Tickets</p>
+            <p className="text-base font-bold font-display text-amber-600 mt-1 tabular-nums">{overview?.openSupportTickets || 0}</p>
           </div>
           <HelpCircle className="w-5 h-5 text-amber-600 opacity-80" />
         </div>
 
-        <div className="technical-panel p-5 flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Gateway Error Rate</p>
-            <p className="text-base font-bold font-mono text-emerald-600 mt-1 tabular-nums">{overview?.errorRate || '0.0%'}</p>
+            <p className="text-xs font-medium text-zinc-500">Gateway Error Rate</p>
+            <p className="text-base font-bold font-display text-emerald-600 mt-1 tabular-nums">{overview?.errorRate || '0.0%'}</p>
           </div>
           <ShieldCheck className="w-5 h-5 text-emerald-600 opacity-80" />
         </div>
 
-        <div className="technical-panel p-5 flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted">Average Latency</p>
-            <p className="text-base font-bold font-mono text-fg mt-1 tabular-nums">{overview?.avgLatencyMs || 7.8} ms</p>
+            <p className="text-xs font-medium text-zinc-500">Average Latency</p>
+            <p className="text-base font-bold font-display text-zinc-950 mt-1 tabular-nums">{overview?.avgLatencyMs || 7.8} ms</p>
           </div>
-          <Clock className="w-5 h-5 text-accent opacity-80" />
+          <Clock className="w-5 h-5 text-[#6D28D9] opacity-80" />
         </div>
       </div>
     </div>

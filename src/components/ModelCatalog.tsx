@@ -353,7 +353,7 @@ export const ModelCatalog: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-100 text-xs text-[#52525B]">
           <span>
             Showing <strong className="text-[#18181B]">{filteredModels.length}</strong> unique models across{' '}
-            <strong className="text-[#18181B]">{groupedSections.length}</strong> sections
+            <strong className="text-[#18181B]">{groupedSections.length}</strong> {groupedSections.length === 1 ? 'section' : 'sections'}
           </span>
           <div className="flex items-center gap-3">
             {(searchQuery || selectedProvider !== 'all' || selectedCapability !== 'all' || selectedPlanType !== 'all') && (
@@ -644,7 +644,7 @@ export const ModelCatalog: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl border-2 border-[#18181B] bg-white p-6 sm:p-8 shadow-[6px_6px_0_0_#18181B] max-h-[90vh] overflow-y-auto space-y-6"
+            className="w-full max-w-2xl rounded-2xl border-2 border-[#18181B] bg-white p-5 sm:p-8 shadow-[6px_6px_0_0_#18181B] max-h-[85dvh] overflow-y-auto space-y-5"
           >
             <div className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4">
               <div className="space-y-1 min-w-0">
@@ -703,7 +703,7 @@ export const ModelCatalog: React.FC = () => {
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-1">
-                <span className="text-[10px] font-mono uppercase text-zinc-500 block">Customer-Facing Pricing</span>
+                <span className="text-[10px] font-mono uppercase text-zinc-500 block">Pricing</span>
                 {detailModel.customer_pricing.price_per_image ? (
                   <span className="font-mono font-bold text-sm text-[#18181B]">
                     {detailModel.customer_pricing.price_per_image}

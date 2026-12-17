@@ -211,8 +211,20 @@ app.get(['/v1', '/v1/', '/token/v1', '/token/v1/'], gatewayStatusHandler);
 app.post(['/v1/messages', '/messages', '/v1/v1/messages', '/token/v1/messages'], handleMessagesEndpoint);
 app.post(['/v1/chat/completions', '/chat/completions', '/v1/v1/chat/completions', '/token/v1/chat/completions'], handleChatCompletionsEndpoint);
 app.post(['/v1/responses', '/responses', '/v1/v1/responses', '/token/v1/responses'], handleResponsesEndpoint);
-app.get(['/v1/models', '/models', '/v1/v1/models', '/token/v1/models'], handleGetModels);
-app.get(['/v1/models/:modelId', '/models/:modelId', '/v1/v1/models/:modelId', '/token/v1/models/:modelId'], handleGetModelById);
+const modelsHtmlBypass = (handler: any) => (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const isBrowserPageRequest =
+    (req.path === '/models' || req.path.startsWith('/models/')) &&
+    !req.headers['authorization'] &&
+    !req.headers['x-api-key'] &&
+    Boolean(req.accepts(['html', 'json']) === 'html');
+  if (isBrowserPageRequest) {
+    return next();
+  }
+  return handler(req, res, next);
+};
+
+app.get(['/v1/models', '/models', '/v1/v1/models', '/token/v1/models'], modelsHtmlBypass(handleGetModels));
+app.get(['/v1/models/:modelId', '/models/:modelId', '/v1/v1/models/:modelId', '/token/v1/models/:modelId'], modelsHtmlBypass(handleGetModelById));
 app.post(['/v1/messages/count_tokens', '/messages/count_tokens', '/v1/v1/messages/count_tokens', '/token/v1/messages/count_tokens'], handleCountTokens);
 
 // 2. Built-in Tools Endpoints

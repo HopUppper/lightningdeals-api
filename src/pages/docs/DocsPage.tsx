@@ -213,7 +213,7 @@ export const DocsPage: React.FC = () => {
                 Your single LightningAPI key automatically routes to the right models and enforces your purchased plan (5-Hour Rolling Window, API Credits, or Token Packs).
               </p>
 
-              <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden">
+              <div className="bg-white border border-zinc-200 rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-[#FAF9F7] border-b border-zinc-200 text-zinc-500">
                     <tr>
@@ -555,7 +555,7 @@ console.log(resp.choices[0].message.content);`}
                 <code className="font-mono text-xs bg-zinc-100 px-1.5 py-0.5 rounded">X-RateLimit-Reset-Requests</code>. On <code className="font-mono text-xs">429</code>, respect <code className="font-mono text-xs">Retry-After</code> with exponential backoff.
               </p>
 
-              <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden">
+              <div className="bg-white border border-zinc-200 rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#FAF9F7] border-b border-zinc-200 text-zinc-500">
                     <tr>

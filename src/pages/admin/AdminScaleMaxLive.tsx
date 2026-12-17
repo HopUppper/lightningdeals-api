@@ -5,24 +5,18 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  Layers,
   Sparkles,
-  Cpu,
   Coins,
   Send,
-  Code,
-  ShieldCheck,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   DollarSign,
-  Activity,
   Key,
   Eye,
   EyeOff,
   X,
   Check,
+  Trash2,
 } from 'lucide-react';
 import { adminFetch } from '../../utils/api';
 
@@ -64,7 +58,11 @@ export const AdminScaleMaxLive: React.FC = () => {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
   const [autoRefreshSecs, setAutoRefreshSecs] = useState<number>(3);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [expandedModelsKey, setExpandedModelsKey] = useState<number | null>(null);
+  const [clearingKeys, setClearingKeys] = useState(false);
+
+  // Selected key tab (null until the admin clicks a key tab!)
+  const [selectedKeyIndex, setSelectedKeyIndex] = useState<number | null>(null);
+  const [showModelsList, setShowModelsList] = useState<boolean>(false);
 
   // Live Test Inference State
   const [testKeyIndex, setTestKeyIndex] = useState<number>(1);
@@ -89,6 +87,35 @@ export const AdminScaleMaxLive: React.FC = () => {
   const [savingKey, setSavingKey] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
+  const fetchLiveStatus = async (silent = false) => {
+    if (!silent) setIsRefreshing(true);
+    try {
+      const res = await adminFetch('/api/admin/providers/scalemax/live-status');
+      if (res.ok) {
+        const data = await res.json();
+        setKeys(data.keys || []);
+        setLastRefreshedAt(new Date());
+      }
+    } catch (err) {
+      console.error('Failed to fetch ScaleMax live telemetry:', err);
+    } finally {
+      setLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveStatus(false);
+  }, []);
+
+  useEffect(() => {
+    if (autoRefreshSecs <= 0) return;
+    const interval = setInterval(() => {
+      fetchLiveStatus(true);
+    }, autoRefreshSecs * 1000);
+    return () => clearInterval(interval);
+  }, [autoRefreshSecs]);
+
   const handleOpenUpdateModal = (k: ScaleMaxKeyTelemetry) => {
     setUpdateModalKey(k);
     setKeyInput('');
@@ -109,11 +136,6 @@ export const AdminScaleMaxLive: React.FC = () => {
           keyIndex: updateModalKey?.keyIndex,
         }),
       });
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        const text = await res.text();
-        throw new Error(`Server returned non-JSON response (${res.status}): ${text.slice(0, 100)}`);
-      }
       const data = await res.json();
       setValidationResult(data);
     } catch (err: any) {
@@ -126,6 +148,7 @@ export const AdminScaleMaxLive: React.FC = () => {
   const handleSaveKey = async () => {
     if (!updateModalKey || !keyInput.trim()) return;
     setSavingKey(true);
+    setSaveSuccessMsg(null);
     try {
       const res = await adminFetch('/api/admin/providers/scalemax/update-key', {
         method: 'POST',
@@ -134,65 +157,40 @@ export const AdminScaleMaxLive: React.FC = () => {
           apiKey: keyInput.trim(),
         }),
       });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok) {
-        setSaveSuccessMsg('Master key successfully activated!');
-        await fetchLiveStatus(false);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSaveSuccessMsg(`Key #${updateModalKey.keyIndex} saved and activated.`);
+        await fetchLiveStatus(true);
         setTimeout(() => {
           setUpdateModalKey(null);
-          setSaveSuccessMsg(null);
-        }, 1200);
+        }, 900);
       } else {
-        let errMsg = 'Failed to update key';
-        if (contentType.includes('application/json')) {
-          const err = await res.json();
-          errMsg = err.error?.message || errMsg;
-        } else {
-          errMsg = `Server error (${res.status}): ${await res.text()}`;
-        }
-        alert(errMsg);
+        setValidationResult({ valid: false, error: data.error?.message || 'Failed to save key' });
       }
     } catch (err: any) {
-      alert(err.message || 'Network error');
+      setValidationResult({ valid: false, error: err.message || 'Network error saving key' });
     } finally {
       setSavingKey(false);
     }
   };
 
-  const fetchLiveStatus = async (isSilent = false) => {
-    if (!isSilent) setIsRefreshing(true);
+  const handleClearAllKeys = async () => {
+    if (!window.confirm('Remove all stored ScaleMax keys from the backend and website? You can re-enter them anytime.')) {
+      return;
+    }
+    setClearingKeys(true);
     try {
-      const res = await adminFetch('/api/admin/providers/scalemax/live-status');
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const data = await res.json();
-        if (data.keys && Array.isArray(data.keys)) {
-          setKeys(data.keys);
-        }
-        setLastRefreshedAt(new Date());
+      const res = await adminFetch('/api/admin/providers/scalemax/clear-keys', { method: 'POST' });
+      if (res.ok) {
+        setSelectedKeyIndex(null);
+        await fetchLiveStatus(false);
       }
     } catch (err) {
-      console.error('Failed to fetch ScaleMax live status:', err);
+      console.error('Failed to clear ScaleMax keys:', err);
     } finally {
-      if (!isSilent) {
-        setIsRefreshing(false);
-        setLoading(false);
-      }
+      setClearingKeys(false);
     }
   };
-
-  useEffect(() => {
-    fetchLiveStatus(false);
-  }, []);
-
-  // Live auto-refresh polling
-  useEffect(() => {
-    if (autoRefreshSecs <= 0) return;
-    const timer = setInterval(() => {
-      fetchLiveStatus(true);
-    }, autoRefreshSecs * 1000);
-    return () => clearInterval(timer);
-  }, [autoRefreshSecs]);
 
   const handleTestInference = async () => {
     setTestingInference(true);
@@ -206,11 +204,6 @@ export const AdminScaleMaxLive: React.FC = () => {
           prompt: testPrompt,
         }),
       });
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        const text = await res.text();
-        throw new Error(`Server returned non-JSON response (${res.status}): ${text.slice(0, 100)}`);
-      }
       const data = await res.json();
       setTestResult(data);
     } catch (err: any) {
@@ -240,12 +233,36 @@ export const AdminScaleMaxLive: React.FC = () => {
     return num.toLocaleString();
   };
 
+  const selectedKey = keys.find((k) => k.keyIndex === selectedKeyIndex) || null;
+
+  const getKeyTypeInfo = (k: ScaleMaxKeyTelemetry) => {
+    if (k.status === 'UNCONFIGURED') {
+      return { label: 'Not Configured', isCredit: false, cls: 'bg-zinc-100 text-zinc-500 border-zinc-200' };
+    }
+    const mode = (k.mode || '').toLowerCase();
+    if (mode === 'token') {
+      return { label: 'Token Key', isCredit: false, cls: 'bg-violet-50 text-[#6D28D9] border-violet-200' };
+    }
+    return { label: 'Credit Key', isCredit: true, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+  };
+
+  const getKeyBalanceDisplay = (k: ScaleMaxKeyTelemetry) => {
+    if (k.status === 'UNCONFIGURED') return '—';
+    if (k.status !== 'HEALTHY') return k.status;
+    const mode = (k.mode || '').toLowerCase();
+    if (mode === 'token') {
+      if (k.tokensRemaining !== null && k.tokensRemaining !== undefined) {
+        return `${formatCompactTokens(k.tokensRemaining)} tokens`;
+      }
+      return `${formatCompactTokens(k.tokensTotal || 0)} used`;
+    }
+    return `$${Number(k.creditsBalanceUsd || 0).toFixed(2)}`;
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans">
-      {/* ============================================================ */}
-      {/* HEADER WITH LIVE AUTO-REFRESH CONTROLS                      */}
-      {/* ============================================================ */}
-      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* HEADER WITH LIVE AUTO-REFRESH & CLEAR KEYS */}
+      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-violet-50 border border-violet-200/70 text-[#6D28D9]">
@@ -254,7 +271,7 @@ export const AdminScaleMaxLive: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight font-display">
-                  ScaleMax Live Credits &amp; Token Keys
+                  ScaleMax Live Keys
                 </h1>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -262,14 +279,13 @@ export const AdminScaleMaxLive: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Real-time credits, token usage, and model availability retrieved directly from ScaleMax upstream.
+                Click any key tab below to inspect its full live balance, usage stats, and supported models.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Auto Refresh Toggle */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1 bg-[#FAF9F7] border border-zinc-200 rounded-xl p-1 text-xs">
             <span className="text-[11px] text-zinc-500 px-2 font-medium">
               {autoRefreshSecs > 0 ? `Auto: ${autoRefreshSecs}s` : 'Paused'}
@@ -280,9 +296,7 @@ export const AdminScaleMaxLive: React.FC = () => {
                 type="button"
                 onClick={() => setAutoRefreshSecs(sec)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                  autoRefreshSecs === sec
-                    ? 'bg-[#6D28D9] text-white'
-                    : 'text-zinc-600 hover:text-zinc-950'
+                  autoRefreshSecs === sec ? 'bg-[#6D28D9] text-white' : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
                 {sec}s
@@ -292,9 +306,7 @@ export const AdminScaleMaxLive: React.FC = () => {
               type="button"
               onClick={() => setAutoRefreshSecs(autoRefreshSecs === 0 ? 3 : 0)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                autoRefreshSecs === 0
-                  ? 'bg-zinc-900 text-white'
-                  : 'text-zinc-600 hover:text-zinc-950'
+                autoRefreshSecs === 0 ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
               {autoRefreshSecs === 0 ? 'Resume' : 'Pause'}
@@ -308,13 +320,25 @@ export const AdminScaleMaxLive: React.FC = () => {
             className="ui-button-primary text-xs px-3.5 gap-2 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>{isRefreshing ? 'Syncing...' : 'Refresh Now'}</span>
+            <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
           </button>
+
+          {activeKeysCount > 0 && (
+            <button
+              type="button"
+              onClick={handleClearAllKeys}
+              disabled={clearingKeys}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{clearingKeys ? 'Removing...' : 'Remove All Keys'}</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* ============================================================ */}
-      {/* TOP REMAINING BALANCE & CAPACITY STRIP (MOST IMPORTANT)      */}
+      {/* TOP REMAINING BALANCE & CAPACITY STRIP (ALWAYS ON TOP)       */}
       {/* ============================================================ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-emerald-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
@@ -353,14 +377,12 @@ export const AdminScaleMaxLive: React.FC = () => {
           <div className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
             {activeKeysCount} / {keys.length}
           </div>
-          <p className="text-xs text-zinc-500">
-            Claude + OpenAI &amp; Local Token pools
-          </p>
+          <p className="text-xs text-zinc-500">Live connected keys</p>
         </div>
 
         <div className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Live Models Available</span>
+            <span>Models Supported</span>
             <Sparkles className="w-4 h-4 text-[#6D28D9]" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
@@ -373,464 +395,306 @@ export const AdminScaleMaxLive: React.FC = () => {
       </div>
 
       {/* ============================================================ */}
-      {/* 3 MAPPED SCALEMAX KEY DETAILS CARDS                         */}
+      {/* KEY TABS (NAME, MODELS SUPPORTED, TOKEN/CREDIT, BALANCE)     */}
       {/* ============================================================ */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-base font-extrabold text-[#111827] flex items-center gap-2">
-            <Layers className="w-4 h-4 text-violet-600" />
-            <span>Mapped ScaleMax Supplier Keys (3 Keys Telemetry)</span>
-          </h2>
-          <p className="text-xs text-[#6b7280] mt-0.5">
-            Clear segregation of responsibilities between Claude/OpenAI Frontier keys, Local Models keys, and legacy keys.
-          </p>
+      {loading && keys.length === 0 ? (
+        <div className="bg-white border border-zinc-200 rounded-2xl p-10 text-center text-sm text-zinc-500">
+          Loading ScaleMax keys...
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {keys.map((k) => {
-            const isHealthy = k.status === 'HEALTHY';
-            const isSuperseded = k.status === 'SUPERSEDED';
-            const isExpanded = expandedModelsKey === k.keyIndex;
+            const typeInfo = getKeyTypeInfo(k);
+            const balanceText = getKeyBalanceDisplay(k);
+            const isSelected = selectedKeyIndex === k.keyIndex;
 
             return (
               <div
                 key={k.keyIndex}
-                className={`rounded-2xl bg-white border p-6 flex flex-col justify-between space-y-5 transition-all shadow-xs ${
-                  isHealthy
-                    ? 'border-violet-200 ring-1 ring-violet-500/10'
-                    : isSuperseded
-                    ? 'border-[#e5e7eb] bg-[#fdfdfd] opacity-90'
-                    : 'border-rose-200'
+                onClick={() => {
+                  setSelectedKeyIndex(isSelected ? null : k.keyIndex);
+                  setShowModelsList(false);
+                }}
+                className={`bg-white rounded-2xl border p-5 transition-all cursor-pointer flex flex-col justify-between space-y-4 ${
+                  isSelected
+                    ? 'border-[#6D28D9] ring-2 ring-violet-500/15 shadow-sm'
+                    : 'border-zinc-200 hover:border-zinc-300 shadow-[0_1px_2px_rgba(24,24,27,0.04)]'
                 }`}
               >
-                {/* Card Top: Role & Status */}
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 font-bold border border-violet-100">
-                      KEY #{k.keyIndex}: {k.shortRole}
+                <div className="space-y-3">
+                  {/* Top Row: Key Name + Token/Credit Badge */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-medium text-zinc-400">Key #{k.keyIndex}</p>
+                      <h2 className="text-base font-bold text-zinc-950 font-display">
+                        {k.vendorLabel || k.shortRole}
+                      </h2>
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${typeInfo.cls}`}>
+                      {typeInfo.label}
                     </span>
-                    {isHealthy && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        ACTIVE (200 OK)
-                      </span>
-                    )}
-                    {isSuperseded && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-md border border-stone-200">
-                        SUPERSEDED
-                      </span>
-                    )}
-                    {!isHealthy && !isSuperseded && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                        {k.status}
+                  </div>
+
+                  {/* Models Supported */}
+                  <div className="text-xs text-zinc-600">
+                    <span className="text-zinc-400">Models: </span>
+                    <span className="font-medium text-zinc-800">{k.targetModels}</span>
+                    {k.modelsCount > 0 && (
+                      <span className="ml-1.5 text-[11px] text-[#6D28D9] font-semibold">
+                        ({k.modelsCount})
                       </span>
                     )}
                   </div>
-
-                  <div>
-                    <h3 className="text-base font-extrabold text-[#111827]">
-                      {k.role}
-                    </h3>
-                    <p className="text-xs text-[#6b7280] leading-relaxed mt-1">
-                      {k.description}
-                    </p>
-
-                    {/* Associated Plan Categories Badge */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                      <span className="text-[10px] text-[#6b7280] font-bold uppercase tracking-wider">Serves:</span>
-                      {k.keyIndex === 1 && (
-                        <>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-100 text-violet-800 font-bold">Claude Token Packs</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">OpenAI Token Packs</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-bold">Token Pool Key</span>
-                        </>
-                      )}
-                      {k.keyIndex === 2 && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Local Models Token Packs (DeepSeek, Grok, Qwen, GLM)</span>
-                      )}
-                      {k.keyIndex === 3 && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-bold">Wholesale Credit Master (Rotated)</span>
-                      )}
-                    </div>
-
-                    {k.keyIndex === 1 && (
-                      <div className="mt-2.5 p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs text-violet-900 space-y-1">
-                        <div className="font-bold flex items-center gap-1.5 text-violet-950 text-[11px]">
-                          <Zap className="w-3.5 h-3.5 text-violet-600" />
-                          <span>Strict Customer Model Segregation</span>
-                        </div>
-                        <p className="text-[10.5px] text-violet-800 leading-relaxed">
-                          Upstream key includes both Claude & OpenAI. Customers purchase them separately; LightningAPI automatically generates dedicated keys with strict model access (Claude plan buyers only access Claude, OpenAI plan buyers only access OpenAI).
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Key Prefix & Vendor Label Banner */}
-                  <div className="p-3 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] font-mono text-xs space-y-1">
-                    <div className="flex items-center justify-between text-[#6b7280] text-[11px]">
-                      <span>Credential Prefix:</span>
-                      <strong className="text-[#111827]">{k.keyPrefix}</strong>
-                    </div>
-                    {k.vendorLabel && (
-                      <div className="flex items-center justify-between text-[#6b7280] text-[11px]">
-                        <span>Vendor Label:</span>
-                        <span className="text-violet-700 font-bold">{k.vendorLabel}</span>
-                      </div>
-                    )}
-                    {k.providerScope && (
-                      <div className="flex items-center justify-between text-[#6b7280] text-[11px]">
-                        <span>Provider Scope:</span>
-                        <span className="font-bold uppercase text-[#111827]">{k.providerScope}</span>
-                      </div>
-                    )}
-                    {k.latencyMs !== null && (
-                      <div className="flex items-center justify-between text-[#6b7280] text-[11px]">
-                        <span>Ping Latency:</span>
-                        <span className="text-emerald-700 font-bold">{k.latencyMs}ms</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Metrics Grid */}
-                  {isHealthy && (
-                    <div className="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
-                      <div className="p-2.5 rounded-xl bg-white border border-[#e5e7eb] space-y-0.5">
-                        <span className="text-[10px] text-[#6b7280] uppercase block font-bold">
-                          {k.keyIndex === 1 || k.keyIndex === 2 ? 'Pool Status' : 'Live Balance'}
-                        </span>
-                        <span className="text-sm font-extrabold text-emerald-700 block">
-                          {k.keyIndex === 1 || k.keyIndex === 2 ? 'Token Pool Active' : `${(k.creditsBalanceUsd || 0).toFixed(2)}`}
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white border border-[#e5e7eb] space-y-0.5">
-                        <span className="text-[10px] text-[#6b7280] uppercase block font-bold">Rate Limit</span>
-                        <span className="text-base font-extrabold text-[#111827] block">
-                          {k.rpmLimit || 60} RPM
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white border border-[#e5e7eb] space-y-0.5">
-                        <span className="text-[10px] text-[#6b7280] uppercase block font-bold">Requests Done</span>
-                        <span className="text-sm font-bold text-[#111827] block">
-                          {k.requestsTotal || 0}
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white border border-[#e5e7eb] space-y-0.5">
-                        <span className="text-[10px] text-[#6b7280] uppercase block font-bold">Models Count</span>
-                        <span className="text-sm font-bold text-violet-700 block">
-                          {k.modelsCount} Models
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Clarification Notice for Superseded Key */}
-                  {isSuperseded && (
-                    <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-700 space-y-1">
-                      <div className="font-bold text-stone-900 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-stone-600" />
-                        <span>Superseded by Vendor</span>
-                      </div>
-                      <p className="text-[11px] text-stone-600 leading-relaxed">
-                        The vendor replaced this initial wholesale test key with the two active keys on the left (sm_live_9438 for Claude/OpenAI and sm_live_8bea for Local Models). Kept in records for audit tracking.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Models List Accordion */}
-                  {k.models && k.models.length > 0 && (
-                    <div className="pt-2 border-t border-[#e5e7eb]">
-                      <button
-                        type="button"
-                        onClick={() => setExpandedModelsKey(isExpanded ? null : k.keyIndex)}
-                        className="w-full flex items-center justify-between text-xs text-violet-700 font-bold hover:text-violet-900 cursor-pointer py-1"
-                      >
-                        <span>
-                          {isExpanded ? 'Hide Models' : `View All ${k.models.length} Upstream Models`}
-                        </span>
-                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </button>
-
-                      {isExpanded && (
-                        <div className="mt-2 p-2.5 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] max-h-48 overflow-y-auto space-y-1 text-[11px] font-mono">
-                          <div className="pb-1 mb-1 border-b border-[#e5e7eb] flex items-center justify-between text-[10px] text-[#6b7280]">
-                            <span>
-                              {k.keyIndex === 1 && 'ISOLATED: Claude & OpenAI Models Only'}
-                              {k.keyIndex === 2 && 'ISOLATED: Local & Open-Weights (Grok, DeepSeek, Qwen, GLM)'}
-                              {k.keyIndex === 3 && 'UNIVERSAL: Wholesale Backup Reserve'}
-                            </span>
-                            <span className="font-bold text-violet-700">{k.models.length} Authorized</span>
-                          </div>
-                          {k.models.map((m) => (
-                            <div
-                              key={m}
-                              className="px-2 py-1 rounded bg-white border border-[#e5e7eb] text-[#111827] flex items-center justify-between"
-                            >
-                              <span>{m}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTestKeyIndex(k.keyIndex);
-                                  setTestModel(m);
-                                }}
-                                className="text-[10px] text-violet-600 hover:underline cursor-pointer font-sans"
-                              >
-                                Test Ping
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
                 </div>
 
-                {/* Card Actions: Direct Add/Update Key + Test Ping */}
-                <div className="pt-3 border-t border-[#e5e7eb] space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenUpdateModal(k)}
-                    className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      !isHealthy && !isSuperseded
-                        ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-xs'
-                        : 'bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200'
-                    }`}
-                  >
-                    <Key className="w-3.5 h-3.5" />
-                    <span>{k.keyPrefix === 'Not Configured' ? 'Configure Master Key' : 'Update Master Key'}</span>
-                  </button>
+                {/* Current Balance + Action */}
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] text-zinc-400 block">Current Balance</span>
+                    <span className="text-lg font-bold font-display text-zinc-950 tabular-nums">
+                      {balanceText}
+                    </span>
+                  </div>
 
-                  {isHealthy && (
+                  {k.status === 'UNCONFIGURED' ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        setTestKeyIndex(k.keyIndex);
-                        setTestModel(k.models[0] || (k.keyIndex === 2 ? 'qwen-3.7-flash' : 'claude-sonnet-5.5'));
-                        const el = document.getElementById('test-inference-console');
-                        if (el) el.scrollIntoView({ behavior: 'smooth' });
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenUpdateModal(k);
                       }}
-                      className="w-full py-2 rounded-xl bg-[#111827] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-medium transition-colors cursor-pointer"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Ping This Key in Live Console</span>
+                      + Enter Key
                     </button>
+                  ) : (
+                    <span className="text-xs font-medium text-[#6D28D9]">
+                      {isSelected ? 'Hide details ↑' : 'View details ↓'}
+                    </span>
                   )}
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      )}
 
       {/* ============================================================ */}
-      {/* LIVE UPSTREAM INFERENCE TEST CONSOLE                         */}
+      {/* EXPANDED DETAILS (ONLY SHOWN AFTER CLICKING A KEY TAB)       */}
       {/* ============================================================ */}
-      <div
-        id="test-inference-console"
-        className="bg-white border border-[#e5e7eb] rounded-2xl p-6 shadow-xs space-y-5"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#e5e7eb] pb-4">
-          <div className="space-y-0.5">
-            <h2 className="text-base font-extrabold text-[#111827] flex items-center gap-2">
-              <Zap className="w-4 h-4 text-violet-600 fill-current" />
-              <span>Interactive Upstream Test Console</span>
-            </h2>
-            <p className="text-xs text-[#6b7280]">
-              Dispatch a real 1-token test prompt to ScaleMax upstream to verify latency, authentication, and error codes.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-[#6b7280]">
-            Target: https://api.scalemax.pro/v1
-          </span>
-        </div>
+      {selectedKey && (
+        <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-lg font-bold text-zinc-950 font-display">
+                  Key #{selectedKey.keyIndex} — {selectedKey.vendorLabel || selectedKey.shortRole}
+                </h3>
+                {selectedKey.status === 'HEALTHY' ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Active
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    {selectedKey.status}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500 mt-0.5">{selectedKey.description}</p>
+            </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Key Selection */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#111827] block">Select Supplier Key</label>
-            <select
-              value={testKeyIndex}
-              onChange={(e) => {
-                const idx = Number(e.target.value);
-                setTestKeyIndex(idx);
-                const selectedKeyObj = keys.find((k) => k.keyIndex === idx);
-                if (selectedKeyObj && selectedKeyObj.models.length > 0) {
-                  setTestModel(selectedKeyObj.models[0]);
-                } else if (idx === 2) {
-                  setTestModel('qwen-3.7-flash');
-                } else {
-                  setTestModel('claude-sonnet-5-5[1m]');
-                }
-              }}
-              className="w-full p-2.5 text-xs bg-[#f9fafb] border border-[#d1d5db] rounded-xl text-[#111827] font-mono focus:border-violet-600 focus:outline-none"
-            >
-              <option value={1}>Key 1: Claude & OpenAI Frontier Key (sm_live_9438)</option>
-              <option value={2}>Key 2: Local & Open-Weights Models Key (sm_live_8bea)</option>
-              <option value={3}>Key 3: Initial Master Key (sm_live_5af4 - Rotated)</option>
-            </select>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenUpdateModal(selectedKey)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-medium cursor-pointer"
+              >
+                <Key className="w-3.5 h-3.5" />
+                <span>{selectedKey.status === 'UNCONFIGURED' ? 'Enter Key' : 'Update Key'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedKeyIndex(null)}
+                className="p-1.5 rounded-lg border border-zinc-200 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                title="Close details"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Model Selection */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#111827] block">Select Model</label>
-            <input
-              type="text"
-              value={testModel}
-              onChange={(e) => setTestModel(e.target.value)}
-              placeholder="e.g. claude-sonnet-4-6[1m] or qwen-3.7-flash"
-              className="w-full p-2.5 text-xs bg-[#f9fafb] border border-[#d1d5db] rounded-xl text-[#111827] font-mono focus:border-violet-600 focus:outline-none"
-            />
-          </div>
+          {selectedKey.error && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              {selectedKey.error}
+            </div>
+          )}
 
-          {/* Test Prompt */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#111827] block">Test Prompt</label>
-            <input
-              type="text"
-              value={testPrompt}
-              onChange={(e) => setTestPrompt(e.target.value)}
-              placeholder="e.g. Respond with PING_OK"
-              className="w-full p-2.5 text-xs bg-[#f9fafb] border border-[#d1d5db] rounded-xl text-[#111827] font-mono focus:border-violet-600 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div>
-          <button
-            type="button"
-            onClick={handleTestInference}
-            disabled={testingInference}
-            className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Send className={`w-3.5 h-3.5 ${testingInference ? 'animate-pulse' : ''}`} />
-            <span>{testingInference ? 'Pinging Upstream ScaleMax...' : 'Send Live Test Request'}</span>
-          </button>
-        </div>
-
-        {/* Live Result Viewer */}
-        {testResult && (
-          <div className="mt-4 p-4 rounded-xl bg-[#0f172a] text-white font-mono text-xs space-y-2 border border-slate-800">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-2 text-[11px] text-slate-400">
-              <span className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full ${testResult.success ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                HTTP Status: <strong>{testResult.statusCode || (testResult.error ? 'ERROR' : 200)}</strong>
+          {/* Detailed Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">Prefix</span>
+              <span className="font-mono font-semibold text-zinc-900">{selectedKey.keyPrefix}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">Upstream Mode</span>
+              <span className="font-semibold text-zinc-900 uppercase">{selectedKey.mode || '—'}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">Purchased (USD)</span>
+              <span className="font-semibold text-zinc-900 tabular-nums">
+                ${Number(selectedKey.totalPurchasedUsd || 0).toFixed(2)}
               </span>
-              <span>Latency: <strong>{testResult.latencyMs}ms</strong></span>
-              <span>Endpoint: {testResult.endpoint}</span>
             </div>
-            <pre className="overflow-x-auto text-[11px] text-emerald-300 whitespace-pre-wrap max-h-60">
-              {JSON.stringify(testResult, null, 2)}
-            </pre>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">Today / Lifetime</span>
+              <span className="font-semibold text-zinc-900 tabular-nums">
+                ${Number(selectedKey.todaySpendUsd || 0).toFixed(3)} / ${Number(selectedKey.lifetimeSpendUsd || 0).toFixed(2)}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">Tokens (In / Out)</span>
+              <span className="font-semibold text-zinc-900 tabular-nums">
+                {formatCompactTokens(selectedKey.tokensInput || 0)} / {formatCompactTokens(selectedKey.tokensOutput || 0)}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200/70">
+              <span className="text-[11px] text-zinc-500 block">RPM / Latency</span>
+              <span className="font-semibold text-zinc-900 tabular-nums">
+                {selectedKey.rpmLimit || '—'} RPM · {selectedKey.latencyMs !== null ? `${selectedKey.latencyMs}ms` : '—'}
+              </span>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* ============================================================ */}
-      {/* KEY ARCHITECTURE & ROUTING RULES MAPPING GUIDE              */}
-      {/* ============================================================ */}
-      <div className="bg-white border border-[#e5e7eb] rounded-2xl p-6 shadow-xs space-y-4">
-        <div>
-          <h2 className="text-base font-extrabold text-[#111827] flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>How ScaleMax Keys Map to LightningAPI Customers</span>
-          </h2>
-          <p className="text-xs text-[#6b7280] mt-0.5">
-            Architecture and token isolation rules ensuring 100% security and zero cross-tenant leakage.
-          </p>
+          {/* Supported Models List */}
+          {selectedKey.models && selectedKey.models.length > 0 && (
+            <div className="border-t border-zinc-100 pt-4 space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowModelsList(!showModelsList)}
+                className="flex items-center justify-between w-full text-xs font-semibold text-[#6D28D9] cursor-pointer"
+              >
+                <span>
+                  {showModelsList
+                    ? 'Hide Supported Models'
+                    : `Show All ${selectedKey.models.length} Supported Models`}
+                </span>
+                {showModelsList ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+
+              {showModelsList && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200">
+                  {selectedKey.models.map((m) => (
+                    <div
+                      key={m}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-mono text-zinc-900 flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate">{m}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTestKeyIndex(selectedKey.keyIndex);
+                          setTestModel(m);
+                        }}
+                        className="text-[11px] font-sans font-medium text-[#6D28D9] hover:underline shrink-0 cursor-pointer"
+                      >
+                        Test
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Live Test Inference Console inside Selected Key Details */}
+          {selectedKey.status === 'HEALTHY' && (
+            <div className="border-t border-zinc-100 pt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[#6D28D9]" />
+                  <span>Quick Live Ping Test (Key #{selectedKey.keyIndex})</span>
+                </h4>
+                <span className="text-[11px] font-mono text-zinc-400">{selectedKey.endpoint}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={testModel}
+                  onChange={(e) => setTestModel(e.target.value)}
+                  placeholder="Model ID"
+                  className="px-3 py-2 text-xs font-mono border border-zinc-200 rounded-xl bg-[#FAF9F7] focus:outline-none focus:border-[#6D28D9]"
+                />
+                <input
+                  type="text"
+                  value={testPrompt}
+                  onChange={(e) => setTestPrompt(e.target.value)}
+                  placeholder="Test prompt"
+                  className="px-3 py-2 text-xs font-mono border border-zinc-200 rounded-xl bg-[#FAF9F7] focus:outline-none focus:border-[#6D28D9]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTestKeyIndex(selectedKey.keyIndex);
+                    handleTestInference();
+                  }}
+                  disabled={testingInference}
+                  className="ui-button-primary text-xs px-4 gap-2 disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{testingInference ? 'Pinging...' : 'Send Test'}</span>
+                </button>
+              </div>
+
+              {testResult && (
+                <pre className="p-3 rounded-xl bg-zinc-950 text-emerald-300 text-[11px] font-mono overflow-x-auto max-h-48">
+                  {JSON.stringify(testResult, null, 2)}
+                </pre>
+              )}
+            </div>
+          )}
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-2">
-            <div className="font-bold text-[#111827] flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-violet-600" />
-              <span>5-Hour Rolling Plans (Claude)</span>
-            </div>
-            <p className="text-[#6b7280] leading-relaxed">
-              Customer requests (<code className="font-mono text-violet-700">sk_live_...</code>) are routed via Key 1 (<code className="font-mono">sm_live_9438</code>) to Anthropic models. The 5-hour rolling pool is tracked mathematically on the LightningAPI gateway.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-2">
-            <div className="font-bold text-[#111827] flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>Usage Credit Plans (7x Value)</span>
-            </div>
-            <p className="text-[#6b7280] leading-relaxed">
-              Universal key works across Claude, OpenAI, and Local models. Customer credits are atomically deducted per token based on exact prompt + completion token counts returned by ScaleMax.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] space-y-2">
-            <div className="font-bold text-[#111827] flex items-center gap-1.5">
-              <Coins className="w-4 h-4 text-emerald-600" />
-              <span>Prepaid Consumable Tokens</span>
-            </div>
-            <p className="text-[#6b7280] leading-relaxed">
-              Customers receive a fixed non-expiring quota (e.g. 5M, 20M, 50M) without 5-hour rolling resets. Routed to the corresponding supplier key based on model family requested.
-            </p>
-          </div>
-        </div>
-      </div>
       {/* ============================================================ */}
       {/* ADD / UPDATE MASTER KEY MODAL                                */}
       {/* ============================================================ */}
       {updateModalKey && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-border animate-in fade-in zoom-in-95 duration-150">
-            {/* Header */}
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-xl border border-zinc-200">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-violet-100 text-violet-700">
+                  <div className="p-2 rounded-xl bg-violet-50 text-[#6D28D9]">
                     <Key className="w-4 h-4" />
                   </div>
-                  <h3 className="text-base font-extrabold text-[#111827]">
-                    {updateModalKey.keyPrefix === 'Not Configured' ? 'Configure Master Key' : 'Update Master Key'}
+                  <h3 className="text-base font-bold text-zinc-950 font-display">
+                    {updateModalKey.status === 'UNCONFIGURED' ? 'Enter ScaleMax Key' : 'Update ScaleMax Key'}
                   </h3>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 font-bold border border-violet-100">
-                    KEY #{updateModalKey.keyIndex}
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-violet-50 text-[#6D28D9] font-semibold border border-violet-200">
+                    Key #{updateModalKey.keyIndex}
                   </span>
                 </div>
-                <p className="text-xs text-[#6b7280]">
-                  {updateModalKey.role}
-                </p>
+                <p className="text-xs text-zinc-500">{updateModalKey.role}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setUpdateModalKey(null)}
-                className="text-[#9ca3af] hover:text-[#111827] p-1.5 rounded-lg hover:bg-[#f3f4f6] transition-colors cursor-pointer"
+                className="text-zinc-400 hover:text-zinc-900 p-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Plans Served Notice */}
-            <div className="p-3 rounded-xl bg-violet-50/60 border border-violet-100 space-y-1">
-              <span className="text-[10px] text-violet-900 font-bold uppercase tracking-wider block">
-                Associated Customer Plans:
-              </span>
-              <p className="text-xs text-violet-800 leading-relaxed">
-                {updateModalKey.keyIndex === 1 && 'Strictly serves Claude Token Plans, OpenAI Token Plans, and Claude + OpenAI Credit Plans. Other models such as Grok, DeepSeek, and Gemini are strictly isolated and routed to Key #2.'}
-                {updateModalKey.keyIndex === 2 && 'Strictly serves Local Models Token Plans (DeepSeek V3/V4, Grok 4.5/4.6/4.7, Qwen, GLM, etc.).'}
-                {updateModalKey.keyIndex === 3 && 'Serves Legacy Credit Master / Wholesale Backup Reserve.'}
-              </p>
+            <div className="p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200 flex items-center justify-between text-xs font-mono">
+              <span className="text-zinc-500">Current Key Prefix:</span>
+              <strong className="text-zinc-900">{updateModalKey.keyPrefix}</strong>
             </div>
 
-            {/* Current Status Pill */}
-            <div className="p-3 rounded-xl bg-[#f9fafb] border border-[#e5e7eb] flex items-center justify-between text-xs font-mono">
-              <span className="text-[#6b7280]">Current Key Prefix:</span>
-              <strong className="text-[#111827]">{updateModalKey.keyPrefix}</strong>
-            </div>
-
-            {/* Input Form */}
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-[#111827] uppercase tracking-wider">
-                New ScaleMax API Key *
-              </label>
+              <label className="block text-xs font-semibold text-zinc-900">ScaleMax API Key *</label>
               <div className="relative">
                 <input
                   type={showKeySecret ? 'text' : 'password'}
@@ -840,14 +704,14 @@ export const AdminScaleMaxLive: React.FC = () => {
                     setValidationResult(null);
                   }}
                   placeholder="sm_live_..."
-                  className="w-full pl-3 pr-24 py-2.5 text-xs bg-[#f9fafb] border border-[#d1d5db] rounded-xl text-[#111827] font-mono focus:border-violet-600 focus:bg-white focus:outline-none"
+                  className="w-full pl-3 pr-24 py-2.5 text-xs bg-[#FAF9F7] border border-zinc-200 rounded-xl text-zinc-950 font-mono focus:border-[#6D28D9] focus:bg-white focus:outline-none"
                   autoFocus
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setShowKeySecret(!showKeySecret)}
-                    className="p-1.5 text-[#6b7280] hover:text-[#111827] rounded-md transition-colors"
+                    className="p-1.5 text-zinc-500 hover:text-zinc-900 rounded-md"
                     title={showKeySecret ? 'Hide Key' : 'Show Key'}
                   >
                     {showKeySecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -863,67 +727,54 @@ export const AdminScaleMaxLive: React.FC = () => {
                         }
                       } catch {}
                     }}
-                    className="px-2 py-1 text-[10px] font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded border border-violet-200 transition-colors"
+                    className="px-2 py-1 text-[10px] font-semibold text-[#6D28D9] bg-violet-50 hover:bg-violet-100 rounded border border-violet-200"
                   >
                     Paste
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-[#6b7280]">
-                Enter the live API key provided by ScaleMax for this plan group.
-              </p>
             </div>
 
-            {/* Validation Banner */}
             {validationResult && (
               <div
-                className={`p-3.5 rounded-xl border text-xs font-mono space-y-1 ${
+                className={`p-3.5 rounded-xl border text-xs space-y-1 ${
                   validationResult.valid
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                     : 'bg-rose-50 border-rose-200 text-rose-900'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-bold">
+                <div className="flex items-center gap-1.5 font-semibold">
                   {validationResult.valid ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>Validation Passed (200 OK)</span>
+                      <span>Valid ({validationResult.latencyMs}ms · {validationResult.modelsCount} models)</span>
                     </>
                   ) : (
                     <>
                       <AlertTriangle className="w-4 h-4 text-rose-600" />
-                      <span>Validation Failed</span>
+                      <span>{validationResult.error}</span>
                     </>
                   )}
                 </div>
-                {validationResult.valid ? (
-                  <div className="text-[11px] space-y-0.5 text-emerald-800">
-                    <p>Ping Latency: {validationResult.latencyMs}ms | Models Available: {validationResult.modelsCount}</p>
-                    <p>Key Label: {validationResult.keyLabel} | Live Balance: ${(validationResult.creditsBalanceUsd || 0).toFixed(2)}</p>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-rose-700">{validationResult.error}</p>
-                )}
               </div>
             )}
 
             {saveSuccessMsg && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600" />
                 <span>{saveSuccessMsg}</span>
               </div>
             )}
 
-            {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-2 border-t border-[#e5e7eb]">
+            <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
               <button
                 type="button"
                 onClick={handleValidateKey}
                 disabled={!keyInput.trim() || validatingKey || savingKey}
-                className="px-3.5 py-2 rounded-xl bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#111827] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                className="ui-button-secondary text-xs px-3.5 gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${validatingKey ? 'animate-spin' : ''}`} />
-                <span>{validatingKey ? 'Testing Connection...' : 'Test Connection'}</span>
+                <span>{validatingKey ? 'Testing...' : 'Test Connection'}</span>
               </button>
 
               <div className="flex items-center gap-2">
@@ -931,7 +782,7 @@ export const AdminScaleMaxLive: React.FC = () => {
                   type="button"
                   onClick={() => setUpdateModalKey(null)}
                   disabled={savingKey}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#6b7280] hover:text-[#111827] hover:bg-[#f3f4f6] transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -939,10 +790,10 @@ export const AdminScaleMaxLive: React.FC = () => {
                   type="button"
                   onClick={handleSaveKey}
                   disabled={!keyInput.trim() || savingKey}
-                  className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                  className="ui-button-brand text-xs px-4 gap-1.5 disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{savingKey ? 'Activating...' : 'Save & Activate Key'}</span>
+                  <span>{savingKey ? 'Saving...' : 'Save & Activate'}</span>
                 </button>
               </div>
             </div>

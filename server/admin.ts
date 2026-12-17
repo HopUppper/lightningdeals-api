@@ -515,14 +515,10 @@ router.post('/providers/:id/set-default', async (req: AuthRequest, res: Response
   }
 });
 
-// GET /api/admin/providers/scalemax/live-status - Real-time upstream verification for all 3 ScaleMax keys
+// GET /api/admin/providers/scalemax/live-status - Real-time upstream verification for ScaleMax keys
 router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Response) => {
   try {
-    const scalemaxCreditKey = process.env.SCALEMAX_CREDIT_API_KEY || process.env.SCALEMAX_MASTER_API_KEY || '';
-    const scalemaxTokenKey = process.env.SCALEMAX_TOKEN_API_KEY || '';
-    const scalemaxLocalKey = process.env.SCALEMAX_LOCAL_TOKEN_API_KEY || '';
-
-    // Check database encrypted keys as well
+    // Read ScaleMax keys strictly from database (no stale process.env fallbacks)
     const scalemaxProvider = await prisma.vendorProvider.findFirst({
       where: {
         OR: [
@@ -532,53 +528,49 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
       },
     });
 
-    const dbCreditKey = scalemaxProvider?.creditApiKeyEncrypted ? decryptText(scalemaxProvider.creditApiKeyEncrypted) : '';
-    const dbTokenKey = scalemaxProvider?.tokenApiKeyEncrypted ? decryptText(scalemaxProvider.tokenApiKeyEncrypted) : '';
-    const dbLocalKey = (scalemaxProvider as any)?.localTokenApiKeyEncrypted ? decryptText((scalemaxProvider as any).localTokenApiKeyEncrypted) : '';
-
-    const activeCreditKey = dbCreditKey || scalemaxCreditKey;
-    const activeTokenKey = dbTokenKey || scalemaxTokenKey;
-    const activeLocalKey = dbLocalKey || scalemaxLocalKey;
+    const activeTokenKey = scalemaxProvider?.tokenApiKeyEncrypted ? decryptText(scalemaxProvider.tokenApiKeyEncrypted) : '';
+    const activeLocalKey = (scalemaxProvider as any)?.localTokenApiKeyEncrypted ? decryptText((scalemaxProvider as any).localTokenApiKeyEncrypted) : '';
+    const activeCreditKey = scalemaxProvider?.creditApiKeyEncrypted ? decryptText(scalemaxProvider.creditApiKeyEncrypted) : '';
 
     const keysToInspect = [
       {
         keyIndex: 1,
-        role: 'ScaleMax Claude & OpenAI Frontier Wholesale Token Key',
-        shortRole: 'Claude + OpenAI (Tokens)',
-        description: 'Dedicated supplier consumable token key provisioned for Claude and OpenAI frontier models. Backs both Claude Token Plans and OpenAI Token Plans separately via gateway model isolation.',
+        role: 'ScaleMax Key #1 (Claude & OpenAI Frontier)',
+        shortRole: 'Claude & OpenAI Frontier',
+        description: 'Configured ScaleMax key for Claude and OpenAI frontier models.',
         secretKey: activeTokenKey,
-        targetModels: 'Claude & OpenAI Frontier Families',
+        targetModels: 'Claude & OpenAI Frontier',
         endpoint: 'https://api.scalemax.pro/v1',
         isPrimaryActive: true,
         billingType: 'token',
-        retailPlansServed: ['Claude Consumable Token Packs', 'OpenAI Consumable Token Packs'],
-        segregationNote: 'Combined upstream capacity; customer retail keys are strictly segregated (Claude plan keys only access Claude; OpenAI plan keys only access OpenAI)',
+        retailPlansServed: ['Claude Token Packs', 'OpenAI Token Packs'],
+        segregationNote: 'Isolated to Claude and OpenAI frontier models',
       },
       {
         keyIndex: 2,
-        role: 'ScaleMax Local & Open-Weights Wholesale Token Key',
-        shortRole: 'Local Models (Tokens)',
-        description: 'Dedicated supplier consumable token key provisioned for open-weights models (DeepSeek, Grok, Qwen, GLM).',
+        role: 'ScaleMax Key #2 (Local & Open-Weights)',
+        shortRole: 'Local & Open-Weights',
+        description: 'Configured ScaleMax key for open-weights and labs models (DeepSeek, Grok, Qwen, GLM, Gemini).',
         secretKey: activeLocalKey,
-        targetModels: 'Open-Weights & Labs (DeepSeek, Grok, Qwen, GLM)',
+        targetModels: 'Local & Open-Weights (DeepSeek, Grok, Qwen, GLM)',
         endpoint: 'https://api.scalemax.pro/v1',
         isPrimaryActive: true,
         billingType: 'token',
-        retailPlansServed: ['Local Models Consumable Token Packs'],
-        segregationNote: 'Dedicated upstream pipeline for open-weights and labs models',
+        retailPlansServed: ['Local Models Token Packs'],
+        segregationNote: 'Isolated to open-weights and labs models',
       },
       {
         keyIndex: 3,
-        role: 'Initial Wholesale Master Key (Rotated / Superseded)',
-        shortRole: 'Wholesale Master (Rotated)',
-        description: 'Initial wholesale master key; superseded by vendor with the 2 dedicated replacement token keys above (sm_live_9438 & sm_live_8bea)',
+        role: 'ScaleMax Key #3 (Credit / Universal)',
+        shortRole: 'Credit / Universal',
+        description: 'Configured ScaleMax credit / universal key.',
         secretKey: activeCreditKey,
-        targetModels: 'Universal (Legacy Test Quota)',
+        targetModels: 'Universal (All Supported Models)',
         endpoint: 'https://api.scalemax.pro/v1',
-        isPrimaryActive: false,
+        isPrimaryActive: true,
         billingType: 'credit',
-        retailPlansServed: ['Superseded Archive'],
-        segregationNote: 'Superseded by vendor with replacement token keys',
+        retailPlansServed: ['API Credit Plans'],
+        segregationNote: 'Universal credit wallet key',
       },
     ];
 
@@ -710,7 +702,7 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
               statusCode: uStatus,
               latencyMs,
               error: isSuperseded
-                ? 'Vendor superseded this initial test key with the 2 dedicated replacement keys (sm_live_9438 & sm_live_8bea)'
+                ? 'Vendor superseded or revoked this key (401)'
                 : errMessage,
               targetModels: item.targetModels,
               endpoint: item.endpoint,
@@ -898,6 +890,48 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
   } catch (err: any) {
     console.error('Failed to update ScaleMax key:', err);
     return res.status(500).json({ error: { message: err.message || 'Database update failed' } });
+  }
+});
+
+// POST /api/admin/providers/scalemax/clear-keys - Remove all stored ScaleMax keys from DB and runtime env
+router.post('/providers/scalemax/clear-keys', async (_req: AuthRequest, res: Response) => {
+  try {
+    const scalemaxProviders = await prisma.vendorProvider.findMany({
+      where: {
+        OR: [
+          { slug: 'scalemax' },
+          { name: { contains: 'scalemax', mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true },
+    });
+
+    for (const p of scalemaxProviders) {
+      await prisma.vendorProvider.update({
+        where: { id: p.id },
+        data: {
+          masterApiKeyEncrypted: '',
+          creditApiKeyEncrypted: '',
+          tokenApiKeyEncrypted: '',
+          localTokenApiKeyEncrypted: '',
+        },
+      });
+    }
+
+    delete process.env.SCALEMAX_CREDIT_API_KEY;
+    delete process.env.SCALEMAX_MASTER_API_KEY;
+    delete process.env.SCALEMAX_TOKEN_API_KEY;
+    delete process.env.SCALEMAX_TOKEN_MASTER_API_KEY;
+    delete process.env.SCALEMAX_LOCAL_TOKEN_API_KEY;
+
+    return res.json({
+      success: true,
+      clearedProviders: scalemaxProviders.length,
+      message: 'All ScaleMax master, credit, and token keys have been removed.',
+    });
+  } catch (err: any) {
+    console.error('Failed to clear ScaleMax keys:', err);
+    return res.status(500).json({ error: { message: err.message || 'Failed to clear ScaleMax keys' } });
   }
 });
 

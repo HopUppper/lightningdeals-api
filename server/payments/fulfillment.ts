@@ -339,14 +339,25 @@ export async function fulfillOrder(internalOrderId: string): Promise<Fulfillment
       let keyProviderId = providerId;
       if (isCreditPlan || isTokenPack) {
         const scalemax = await prisma.vendorProvider.findFirst({
-          where: { slug: 'scalemax', status: { not: 'disabled' } },
+          where: { OR: [{ slug: 'scalemax' }, { name: { contains: 'scalemax', mode: 'insensitive' } }], status: { not: 'disabled' } },
         });
         if (scalemax) keyProviderId = scalemax.id;
-      } else if (plan.planCategory === 'openai_max_rolling' || (plan.providerScope && plan.providerScope.toLowerCase().includes('lotus'))) {
-        const lotus = await prisma.vendorProvider.findFirst({
-          where: { slug: 'lotusai', status: { not: 'disabled' } },
+      } else if (plan.planCategory === 'openai_max_rolling' || (plan.providerScope && plan.providerScope.toLowerCase().includes('codex'))) {
+        const codexOrLotus = await prisma.vendorProvider.findFirst({
+          where: {
+            OR: [{ slug: 'opusmax_codex' }, { slug: 'lotusai' }, { name: { contains: 'codex', mode: 'insensitive' } }],
+            status: { not: 'disabled' },
+          },
         });
-        if (lotus) keyProviderId = lotus.id;
+        if (codexOrLotus) keyProviderId = codexOrLotus.id;
+      } else {
+        const opusMax = await prisma.vendorProvider.findFirst({
+          where: {
+            OR: [{ slug: 'opus_max' }, { slug: 'opusmax' }, { name: { contains: 'opus', mode: 'insensitive' } }],
+            status: { not: 'disabled' },
+          },
+        });
+        if (opusMax) keyProviderId = opusMax.id;
       }
 
       createdApiKey = await prisma.apiKey.create({

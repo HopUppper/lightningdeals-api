@@ -48,6 +48,14 @@ interface ScaleMaxKeyTelemetry {
   endpoint: string;
   modelsCount: number;
   models: string[];
+  modelDetails?: Array<{
+    id: string;
+    ownedBy?: string | null;
+    contextWindow?: number | null;
+    inputPrice?: number | string | null;
+    outputPrice?: number | string | null;
+    cachedPrice?: number | string | null;
+  }>;
   error?: string;
   rawSummary?: any;
 }
@@ -81,7 +89,10 @@ export const AdminScaleMaxLive: React.FC = () => {
     latencyMs?: number;
     modelsCount?: number;
     keyLabel?: string;
+    mode?: string;
+    rpmLimit?: number | null;
     creditsBalanceUsd?: number;
+    tokensRemaining?: number | null;
     error?: string;
   } | null>(null);
   const [savingKey, setSavingKey] = useState(false);
@@ -584,25 +595,51 @@ export const AdminScaleMaxLive: React.FC = () => {
               </button>
 
               {showModelsList && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto p-3 rounded-xl bg-[#FAF9F7] border border-zinc-200">
-                  {selectedKey.models.map((m) => (
-                    <div
-                      key={m}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-mono text-zinc-900 flex items-center justify-between gap-2"
-                    >
-                      <span className="truncate">{m}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTestKeyIndex(selectedKey.keyIndex);
-                          setTestModel(m);
-                        }}
-                        className="text-[11px] font-sans font-medium text-[#6D28D9] hover:underline shrink-0 cursor-pointer"
-                      >
-                        Test
-                      </button>
-                    </div>
-                  ))}
+                <div className="rounded-xl border border-zinc-200 overflow-hidden max-h-72 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#FAF9F7] border-b border-zinc-200 sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2">Model ID</th>
+                        <th className="px-3 py-2">Owner</th>
+                        <th className="px-3 py-2 text-right">Context</th>
+                        <th className="px-3 py-2 text-right">Input / 1M</th>
+                        <th className="px-3 py-2 text-right">Output / 1M</th>
+                        <th className="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 bg-white">
+                      {(selectedKey.modelDetails && selectedKey.modelDetails.length > 0
+                        ? selectedKey.modelDetails
+                        : selectedKey.models.map((id) => ({ id }))
+                      ).map((m: any) => (
+                        <tr key={m.id}>
+                          <td className="px-3 py-2 font-mono text-zinc-900">{m.id}</td>
+                          <td className="px-3 py-2 text-zinc-500">{m.ownedBy || '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums text-zinc-600">
+                            {m.contextWindow ? `${Math.round(Number(m.contextWindow) / 1000)}K` : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums text-zinc-700">
+                            {m.inputPrice !== null && m.inputPrice !== undefined ? `$${m.inputPrice}` : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums text-zinc-700">
+                            {m.outputPrice !== null && m.outputPrice !== undefined ? `$${m.outputPrice}` : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTestKeyIndex(selectedKey.keyIndex);
+                                setTestModel(m.id);
+                              }}
+                              className="text-[11px] font-medium text-[#6D28D9] hover:underline cursor-pointer"
+                            >
+                              Test
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
@@ -747,7 +784,10 @@ export const AdminScaleMaxLive: React.FC = () => {
                   {validationResult.valid ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>Valid ({validationResult.latencyMs}ms · {validationResult.modelsCount} models)</span>
+                      <span>
+                        Discovered: {validationResult.keyLabel || 'ScaleMax Key'} ·{' '}
+                        {validationResult.mode === 'token' ? 'Token Key' : 'Credit Key'}
+                      </span>
                     </>
                   ) : (
                     <>
@@ -756,6 +796,15 @@ export const AdminScaleMaxLive: React.FC = () => {
                     </>
                   )}
                 </div>
+                {validationResult.valid && (
+                  <p className="text-[11px] text-emerald-800 pl-5.5 tabular-nums">
+                    Balance: ${Number(validationResult.creditsBalanceUsd || 0).toFixed(2)}
+                    {validationResult.tokensRemaining != null ? ` · ${formatCompactTokens(validationResult.tokensRemaining)} tokens` : ''}
+                    {` · ${validationResult.modelsCount || 0} models`}
+                    {validationResult.rpmLimit ? ` · ${validationResult.rpmLimit} RPM` : ''}
+                    {` · ${validationResult.latencyMs}ms`}
+                  </p>
+                )}
               </div>
             )}
 

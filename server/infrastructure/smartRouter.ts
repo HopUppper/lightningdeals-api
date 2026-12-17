@@ -309,7 +309,9 @@ export async function resolveIntelligentRoute(params: {
   ) {
     targetProvider = await getCachedVendorProvider({ slug: 'scalemax' });
   } else if (billingArchitecture === 'openai_max_rolling') {
-    targetProvider = await getCachedVendorProvider({ slug: 'lotusai' });
+    targetProvider =
+      (await getCachedVendorProvider({ slug: 'opusmax_codex' })) ||
+      (await getCachedVendorProvider({ slug: 'lotusai' }));
   } else if (billingArchitecture === 'claude_max_rolling' || keyRecord?.billingType === 'window') {
     targetProvider = await getCachedVendorProvider({ slug: 'opus_max' });
   }

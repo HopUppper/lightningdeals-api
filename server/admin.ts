@@ -533,63 +533,69 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
     const activeCreditKey = scalemaxProvider?.creditApiKeyEncrypted ? decryptText(scalemaxProvider.creditApiKeyEncrypted) : '';
 
     const keysToInspect = [
-      {
-        keyIndex: 1,
-        role: 'ScaleMax Key #1 (Claude & OpenAI Frontier)',
-        shortRole: 'Claude & OpenAI Frontier',
-        description: 'Configured ScaleMax key for Claude and OpenAI frontier models.',
-        secretKey: activeTokenKey,
-        targetModels: 'Claude & OpenAI Frontier',
-        endpoint: 'https://api.scalemax.pro/v1',
-        isPrimaryActive: true,
-        billingType: 'token',
-        retailPlansServed: ['Claude Token Packs', 'OpenAI Token Packs'],
-        segregationNote: 'Isolated to Claude and OpenAI frontier models',
-      },
-      {
-        keyIndex: 2,
-        role: 'ScaleMax Key #2 (Local & Open-Weights)',
-        shortRole: 'Local & Open-Weights',
-        description: 'Configured ScaleMax key for open-weights and labs models (DeepSeek, Grok, Qwen, GLM, Gemini).',
-        secretKey: activeLocalKey,
-        targetModels: 'Local & Open-Weights (DeepSeek, Grok, Qwen, GLM)',
-        endpoint: 'https://api.scalemax.pro/v1',
-        isPrimaryActive: true,
-        billingType: 'token',
-        retailPlansServed: ['Local Models Token Packs'],
-        segregationNote: 'Isolated to open-weights and labs models',
-      },
-      {
-        keyIndex: 3,
-        role: 'ScaleMax Key #3 (Credit / Universal)',
-        shortRole: 'Credit / Universal',
-        description: 'Configured ScaleMax credit / universal key.',
-        secretKey: activeCreditKey,
-        targetModels: 'Universal (All Supported Models)',
-        endpoint: 'https://api.scalemax.pro/v1',
-        isPrimaryActive: true,
-        billingType: 'credit',
-        retailPlansServed: ['API Credit Plans'],
-        segregationNote: 'Universal credit wallet key',
-      },
+      { keyIndex: 1, slotName: 'Slot #1', secretKey: activeTokenKey },
+      { keyIndex: 2, slotName: 'Slot #2', secretKey: activeLocalKey },
+      { keyIndex: 3, slotName: 'Slot #3', secretKey: activeCreditKey },
     ];
+
+    const summarizeModelFamilies = (ids: string[]): string => {
+      if (!ids.length) return 'No models returned';
+      const counts = new Map<string, number>();
+      for (const id of ids) {
+        const m = id.toLowerCase();
+        const family =
+          m.includes('claude') || m.includes('fable') ? 'Claude' :
+          m.startsWith('gpt-') || m.startsWith('o1') || m.startsWith('o3') || m.startsWith('o4') || m.includes('codex') ? 'OpenAI' :
+          m.includes('gemini') ? 'Gemini' :
+          m.includes('deepseek') ? 'DeepSeek' :
+          m.includes('grok') ? 'Grok' :
+          m.includes('qwen') ? 'Qwen' :
+          m.includes('glm') ? 'GLM' :
+          m.includes('kimi') ? 'Kimi' :
+          m.includes('minimax') ? 'MiniMax' :
+          'Other';
+        counts.set(family, (counts.get(family) || 0) + 1);
+      }
+      return Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([k, v]) => `${k} (${v})`)
+        .join(', ');
+    };
+
+    const extractModelDetails = (mData: any) => {
+      if (!mData?.data || !Array.isArray(mData.data)) return { ids: [] as string[], details: [] as any[] };
+      const filtered = mData.data.filter(
+        (m: any) => m?.id && !/claude-3(?:-5|-7)?-(?:sonnet|opus|haiku)/i.test(String(m.id))
+      );
+      const ids = filtered.map((m: any) => String(m.id));
+      const details = filtered.map((m: any) => ({
+        id: String(m.id),
+        ownedBy: m.owned_by || m.provider || null,
+        contextWindow: m.context_window ?? m.context_length ?? m.max_context_tokens ?? null,
+        inputPrice: m.pricing?.input ?? m.input_price ?? m.price_input ?? null,
+        outputPrice: m.pricing?.output ?? m.output_price ?? m.price_output ?? null,
+        cachedPrice: m.pricing?.cached_input ?? m.cached_input_price ?? null,
+      }));
+      return { ids, details };
+    };
 
     const results = await Promise.all(
       keysToInspect.map(async (item) => {
         if (!item.secretKey) {
           return {
             keyIndex: item.keyIndex,
-            role: item.role,
-            shortRole: item.shortRole,
-            description: item.description,
+            role: `ScaleMax ${item.slotName}`,
+            shortRole: item.slotName,
+            description: 'Enter a ScaleMax key to auto-discover its type, balance, models, and rates in real time.',
             keyPrefix: 'Not Configured',
             status: 'UNCONFIGURED',
             latencyMs: null,
-            error: 'Key not configured in environment or database',
-            targetModels: item.targetModels,
-            endpoint: item.endpoint,
+            targetModels: 'Not Configured',
+            endpoint: 'https://api.scalemax.pro/v1',
             modelsCount: 0,
             models: [],
+            modelDetails: [],
           };
         }
 
@@ -621,40 +627,49 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
           const latencyMs = Date.now() - start;
 
           let modelsList: string[] = [];
+          let modelDetails: any[] = [];
           if (modelsResp && 'ok' in modelsResp && modelsResp.ok) {
             try {
               const mData: any = await modelsResp.json();
-              if (mData.data && Array.isArray(mData.data)) {
-                const rawModels: string[] = mData.data
-                  .map((m: any) => m.id)
-                  .filter((id: string) => !/claude-3(?:-5|-7)?-(?:sonnet|opus|haiku)/i.test(id));
-                if (item.keyIndex === 1) {
-                  // Key #1: Claude & OpenAI Frontier Key - Strictly isolate Claude & OpenAI models (exclude Grok, DeepSeek, Gemini, etc.)
-                  modelsList = rawModels.filter(isClaudeOrOpenAIModelFamily);
-                } else if (item.keyIndex === 2) {
-                  // Key #2: Local & Open-Weights Models Key - Strictly isolate Local/Open-weights models (DeepSeek, Grok, Qwen, GLM, etc.)
-                  modelsList = rawModels.filter(isLocalModelFamily);
-                } else {
-                  modelsList = rawModels;
-                }
-              }
+              const extracted = extractModelDetails(mData);
+              modelsList = extracted.ids;
+              modelDetails = extracted.details;
             } catch {}
           }
 
           if (usageResp && 'ok' in usageResp && usageResp.ok) {
             const data: any = await usageResp.json();
+            const liveLabel = data.key?.label && !/^scalemax$/i.test(String(data.key.label).trim())
+              ? String(data.key.label).trim()
+              : null;
+            const liveMode = (data.key?.mode || 'credit').toLowerCase();
+            const modeLabel = liveMode === 'token' ? 'Token Key' : 'Credit Key';
+            const familiesSummary = summarizeModelFamilies(modelsList);
+
+            const hasFrontier = modelsList.some(isClaudeOrOpenAIModelFamily);
+            const hasLocal = modelsList.some(isLocalModelFamily);
+            const autoScopeName =
+              hasFrontier && hasLocal ? 'All Models' :
+              hasFrontier ? 'Claude & OpenAI' :
+              hasLocal ? 'Local & Open-Weights' :
+              modelsList.length > 0 ? `${modelsList.length} Models` : 'ScaleMax';
+
+            const autoDisplayName = liveLabel
+              ? `${liveLabel} (${autoScopeName})`
+              : `${autoScopeName} · ${modeLabel}`;
+
             return {
               keyIndex: item.keyIndex,
-              role: item.role,
-              shortRole: item.shortRole,
-              description: item.description,
+              role: autoDisplayName,
+              shortRole: autoDisplayName,
+              description: `Auto-discovered in real time: ${modeLabel} with ${modelsList.length} models (${familiesSummary}).`,
               keyPrefix,
               status: 'HEALTHY',
               latencyMs,
-              vendorLabel: data.key?.label || 'ScaleMax',
-              mode: data.key?.mode || 'credit',
-              providerScope: data.key?.provider_scope || 'both',
-              rpmLimit: data.key?.rpm_limit || 60,
+              vendorLabel: autoDisplayName,
+              mode: liveMode,
+              providerScope: data.key?.provider_scope || 'universal',
+              rpmLimit: data.key?.rpm_limit ?? null,
               creditsBalanceUsd: data.credits?.balance ?? data.credits?.remaining_usd ?? 0,
               totalPurchasedUsd: data.credits?.total_purchased ?? 0,
               lifetimeSpendUsd: data.credits?.lifetime_spend ?? 0,
@@ -666,10 +681,11 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
               tokensTotal: data.tokens?.total ?? (Number(data.tokens?.input || 0) + Number(data.tokens?.output || 0)),
               tokensPurchased: data.tokens?.purchased ?? data.tokens?.total_purchased ?? data.tokens?.limit ?? null,
               tokensRemaining: data.tokens?.remaining ?? data.tokens?.available ?? null,
-              targetModels: item.targetModels,
-              endpoint: item.endpoint,
+              targetModels: familiesSummary,
+              endpoint: 'https://api.scalemax.pro/v1',
               modelsCount: modelsList.length,
               models: modelsList,
+              modelDetails,
               rawSummary: (() => {
                 if (!data || typeof data !== 'object') return data;
                 const sanitized = JSON.parse(JSON.stringify(data));
@@ -780,15 +796,9 @@ router.post('/providers/scalemax/validate-key', async (req: AuthRequest, res: Re
       try {
         const mData: any = await modelsResp.json();
         if (mData.data && Array.isArray(mData.data)) {
-          const rawModels: string[] = mData.data.map((m: any) => m.id);
-          const { keyIndex } = req.body;
-          if (keyIndex === 1) {
-            modelsList = rawModels.filter(isClaudeOrOpenAIModelFamily);
-          } else if (keyIndex === 2) {
-            modelsList = rawModels.filter(isLocalModelFamily);
-          } else {
-            modelsList = rawModels;
-          }
+          modelsList = mData.data
+            .map((m: any) => m.id)
+            .filter((id: string) => id && !/claude-3(?:-5|-7)?-(?:sonnet|opus|haiku)/i.test(id));
         }
       } catch {}
     }
@@ -799,10 +809,12 @@ router.post('/providers/scalemax/validate-key', async (req: AuthRequest, res: Re
         valid: true,
         latencyMs,
         keyLabel: data.key?.label || 'ScaleMax Key',
+        mode: data.key?.mode || 'credit',
         providerScope: data.key?.provider_scope || 'universal',
         status: data.key?.status || 'active',
-        rpmLimit: data.key?.rpm_limit || 60,
+        rpmLimit: data.key?.rpm_limit ?? null,
         creditsBalanceUsd: data.credits?.balance ?? data.credits?.remaining_usd ?? 0,
+        tokensRemaining: data.tokens?.remaining ?? data.tokens?.available ?? null,
         modelsCount: modelsList.length,
         models: modelsList,
       });

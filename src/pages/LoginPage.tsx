@@ -54,11 +54,11 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-zinc-950 flex flex-col font-sans antialiased">
+    <div className="min-h-screen bg-[#FAF9F7] text-[#18181B] flex flex-col font-sans antialiased">
       <SiteHeader />
 
-      <main className="flex-1 flex items-center justify-center px-4 py-16 sm:py-24">
-        <div className="w-full max-w-md bg-white border border-[#ede8e1] rounded-2xl p-8 sm:p-10 shadow-xs space-y-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-14 sm:py-20">
+        <div className="w-full max-w-md bg-white border-2 border-[#18181B] rounded-3xl p-8 sm:p-10 shadow-[6px_6px_0_0_#18181B] space-y-6">
           <div className="text-center space-y-2.5">
             <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 border border-violet-200/60 flex items-center justify-center mx-auto shadow-2xs">
               <Key className="w-5 h-5" />

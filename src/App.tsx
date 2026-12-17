@@ -33,17 +33,15 @@ const ScrollToHash: React.FC = () => {
   return null;
 };
 
-// Public Landing Components (The Intelligence Layer — Editorial Architecture)
+// Public Landing Components (AX-Inspired Editorial Architecture)
 import { SiteHeader } from './components/SiteHeader';
-import { EditorialHero } from './components/homepage/EditorialHero';
-import { ModelUniverse } from './components/homepage/ModelUniverse';
-import { GatewayDemo } from './components/homepage/GatewayDemo';
-import { CapabilitySection } from './components/homepage/CapabilitySection';
-import { CompatibilitySection } from './components/homepage/CompatibilitySection';
-import { PricingTeaserCard } from './components/homepage/PricingTeaserCard';
-import { TrustAndTransparency } from './components/homepage/TrustAndTransparency';
-import { ElectricFaqSection } from './components/ElectricFaqSection';
-import { FinalCTA } from './components/homepage/FinalCTA';
+import { AxHero } from './components/homepage/AxHero';
+import { AxModelMarquee } from './components/homepage/AxModelMarquee';
+import { AxPlanCategories } from './components/homepage/AxPlanCategories';
+import { AxFeaturedPlans } from './components/homepage/AxFeaturedPlans';
+import { AxHowItWorks } from './components/homepage/AxHowItWorks';
+import { AxWhyLightning } from './components/homepage/AxWhyLightning';
+import { AxFaqSection } from './components/homepage/AxFaqSection';
 import { SiteFooter } from './components/SiteFooter';
 import { SupportWidget } from './components/SupportWidget';
 
@@ -152,6 +150,7 @@ const WhyUsPage = safeLazy(() => import('./pages/WhyUsPage').then(m => ({ defaul
 const DemoPage = safeLazy(() => import('./pages/DemoPage').then(m => ({ default: m.DemoPage })));
 const FaqPage = safeLazy(() => import('./pages/FaqPage').then(m => ({ default: m.FaqPage })));
 const PricingPage = safeLazy(() => import('./pages/PricingPage').then(m => ({ default: m.PricingPage })));
+const PlanDetailPage = safeLazy(() => import('./pages/PlanDetailPage').then(m => ({ default: m.PlanDetailPage })));
 const WebsiteBuilderLanding = safeLazy(() => import('./pages/WebsiteBuilderLanding').then(m => ({ default: m.WebsiteBuilderLanding })));
 
 // Lazy Loaded Auth Pages
@@ -222,18 +221,16 @@ const AdminScaleMaxLive = safeLazy(() => import('./pages/admin/AdminScaleMaxLive
 
 export const LandingPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-zinc-950 selection:bg-violet-500/10 selection:text-violet-700 font-sans antialiased">
+    <div className="min-h-screen bg-[#FAF9F7] text-[#18181B] selection:bg-violet-500/15 selection:text-violet-900 font-sans antialiased">
       <SiteHeader />
       <main id="main-content">
-        <EditorialHero />
-        <CapabilitySection />
-
-
-        <PricingTeaserCard />
-        <CompatibilitySection />
-        <TrustAndTransparency />
-        <ElectricFaqSection />
-        <FinalCTA />
+        <AxHero />
+        <AxModelMarquee />
+        <AxPlanCategories />
+        <AxFeaturedPlans />
+        <AxHowItWorks />
+        <AxWhyLightning />
+        <AxFaqSection />
       </main>
       <SiteFooter />
       <SupportWidget />
@@ -255,6 +252,7 @@ export function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/pricing" element={<PricingPage />} />
                 <Route path="/plans" element={<PricingPage />} />
+                <Route path="/plans/:planId" element={<PlanDetailPage />} />
                 <Route path="/checkout" element={<PricingPage />} />
                 <Route path="/buy" element={<PricingPage />} />
                 <Route path="/models" element={<ModelsPage />} />

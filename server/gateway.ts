@@ -297,19 +297,30 @@ export async function validateModelAvailability(requestedModel: string): Promise
   const norm = requestedModel.toLowerCase().trim();
   const canonical = canonicalizeModelId(norm);
   try {
-    const modelRecord = await prisma.model.findFirst({
-      where: {
-        OR: [
-          { modelId: norm },
-          { upstreamModelId: norm },
-          { modelId: canonical },
-          { upstreamModelId: canonical },
-          { modelId: requestedModel },
-          { upstreamModelId: requestedModel },
-          { displayName: { equals: requestedModel, mode: 'insensitive' } },
-        ],
-      },
-    });
+    const cachedModel = modelValidationCache.get(norm) || modelValidationCache.get(canonical);
+    const nowMs = Date.now();
+    const modelRecord =
+      cachedModel && nowMs - cachedModel.cachedAt < 60_000
+        ? cachedModel.record
+        : await prisma.model.findFirst({
+            where: {
+              OR: [
+                { modelId: norm },
+                { upstreamModelId: norm },
+                { modelId: canonical },
+                { upstreamModelId: canonical },
+                { modelId: requestedModel },
+                { upstreamModelId: requestedModel },
+                { displayName: { equals: requestedModel, mode: 'insensitive' } },
+              ],
+            },
+          }).then((rec) => {
+            if (rec) {
+              modelValidationCache.set(norm, { record: rec, cachedAt: Date.now() });
+              modelValidationCache.set(canonical, { record: rec, cachedAt: Date.now() });
+            }
+            return rec;
+          });
 
     if (modelRecord) {
       if (modelRecord.validationStatus === 'PENDING_VALIDATION' || modelRecord.validationStatus === 'DISCOVERED') {
@@ -663,6 +674,8 @@ export function detectClientPlatform(req: Request): { platform: string; userAgen
 export function hashApiKey(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex');
 }
+
+const modelValidationCache = new Map<string, { record: any; cachedAt: number }>();
 
 /**
  * Resolves the authoritative VendorProvider for an authenticated API key.
@@ -1718,12 +1731,15 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
 
   const estimatedRequiredTokens = Math.max(100, Math.ceil(JSON.stringify({ messages, system }).length / 4)) + Math.min(2048, Number(max_tokens || 1024));
 
-  // 1. Concurrency-Safe Customer Quota Reservation (Layer B - Authoritative Customer Entitlement)
-  const customerReservation = await reserveCustomerQuota({
-    apiKeyId: keyRecord.id,
-    requestId,
-    estimatedTokens: estimatedRequiredTokens,
-  });
+  // 1 & 2. Run Customer Quota Reservation + Master Capacity Check concurrently
+  const [customerReservation, masterCheck] = await Promise.all([
+    reserveCustomerQuota({
+      apiKeyId: keyRecord.id,
+      requestId,
+      estimatedTokens: estimatedRequiredTokens,
+    }),
+    checkMasterCapacity(vendor?.id, estimatedRequiredTokens),
+  ]);
 
   if (!customerReservation.success) {
     await prisma.apiRequest.create({
@@ -1758,8 +1774,6 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
     });
   }
 
-  // 2. Upstream Master Provider Capacity Check (Layer A - Ceiling check only, NEVER customer entitlement)
-  const masterCheck = await checkMasterCapacity(vendor?.id, estimatedRequiredTokens);
   if (!masterCheck.available) {
     // Release customer reservation since upstream cannot fulfill request
     await releaseReservation(requestId);
@@ -2391,7 +2405,13 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
 
         releaseMasterReservation(requestId);
 
-        await updateTokensAndLog({
+        const totalLatencyMs = Date.now() - startTime;
+        if (data && typeof data === 'object') {
+          data.model = model;
+        }
+        res.json(data);
+
+        updateTokensAndLog({
           keyRecord,
           model,
           inputTokens: normalized.usage.inputTokens,
@@ -2399,7 +2419,7 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
           cachedTokens: normalized.usage.cachedTokens || 0,
           reasoningTokens: normalized.usage.reasoningTokens || 0,
           totalTokens: normalized.usage.totalTokens,
-          latencyMs: Date.now() - startTime,
+          latencyMs: totalLatencyMs,
           streaming: false,
           requestId,
           vendorId: vendor?.id,
@@ -2408,11 +2428,8 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
           clientPlatform: platform,
           userAgent: userAgent,
           ipAddress: clientIp,
-        });
-        if (data && typeof data === 'object') {
-          data.model = model;
-        }
-        return res.json(data);
+        }).catch((err) => console.error('[Gateway] Async /v1/messages logging failed:', err));
+        return;
       }
 
     } catch (err: any) {
@@ -2990,11 +3007,14 @@ export async function handleChatCompletionsEndpoint(req: Request, res: Response)
   }
 
   const estimatedRequiredTokens = Math.max(100, Math.ceil(JSON.stringify(messages || []).length / 4)) + Math.min(2048, Number(max_tokens || 1024));
-  const customerReservation = await reserveCustomerQuota({
-    apiKeyId: keyRecord.id,
-    requestId,
-    estimatedTokens: estimatedRequiredTokens,
-  });
+  const [customerReservation, masterCheck] = await Promise.all([
+    reserveCustomerQuota({
+      apiKeyId: keyRecord.id,
+      requestId,
+      estimatedTokens: estimatedRequiredTokens,
+    }),
+    checkMasterCapacity(vendor?.id, estimatedRequiredTokens),
+  ]);
 
   if (!customerReservation.success) {
     return res.status(429).json({
@@ -3006,7 +3026,6 @@ export async function handleChatCompletionsEndpoint(req: Request, res: Response)
     });
   }
 
-  const masterCheck = await checkMasterCapacity(vendor?.id, estimatedRequiredTokens);
   if (!masterCheck.available) {
     await releaseReservation(requestId);
     return res.status(503).json({
@@ -3346,8 +3365,11 @@ export async function handleChatCompletionsEndpoint(req: Request, res: Response)
       const cachedTokens = Number(data?.usage?.prompt_tokens_details?.cached_tokens || data?.usage?.cache_read_input_tokens || 0);
       const reasoningTokens = Number(data?.usage?.completion_tokens_details?.reasoning_tokens || 0);
       const totalTokens = data?.usage?.total_tokens ?? (inputTokens + outputTokens);
+      const totalLatencyMs = Date.now() - startTime;
 
-      await updateTokensAndLog({
+      res.json(data);
+
+      updateTokensAndLog({
         keyRecord,
         model,
         inputTokens,
@@ -3355,16 +3377,15 @@ export async function handleChatCompletionsEndpoint(req: Request, res: Response)
         cachedTokens,
         reasoningTokens,
         totalTokens,
-        latencyMs: Date.now() - startTime,
+        latencyMs: totalLatencyMs,
         streaming: false,
         requestId,
         vendorId: vendor.id,
         clientPlatform: platform,
         userAgent,
         ipAddress: clientIp,
-      });
-
-      return res.json(data);
+      }).catch((err) => console.error('[Gateway] Async /v1/chat/completions logging failed:', err));
+      return;
     }
   } catch (err: any) {
     clearTimeout(timeoutId);
@@ -3576,26 +3597,30 @@ export async function handleResponsesEndpoint(req: Request, res: Response) {
       const inputTokens = Number(usage.prompt_tokens || usage.input_tokens || Math.ceil(JSON.stringify(input || []).length / 4));
       const outputTokens = Number(usage.completion_tokens || usage.output_tokens || Math.ceil(JSON.stringify(data).length / 4));
       const totalTokens = Number(usage.total_tokens || inputTokens + outputTokens);
+      const totalLatencyMs = Date.now() - startTime;
 
-      await settleReservation(requestId, totalTokens);
-      await updateTokensAndLog({
-        keyRecord,
-        model: requestedModel,
-        inputTokens,
-        outputTokens,
-        totalTokens,
-        latencyMs: Date.now() - startTime,
-        streaming: false,
-        vendorId: vendor.id,
-        isEstimated: false,
-        usageSource: 'PROVIDER_REPORTED',
-        clientPlatform: platform,
-        userAgent,
-        ipAddress: clientIp,
-        requestId,
-      });
+      res.json(data);
 
-      return res.json(data);
+      Promise.all([
+        settleReservation(requestId, totalTokens),
+        updateTokensAndLog({
+          keyRecord,
+          model: requestedModel,
+          inputTokens,
+          outputTokens,
+          totalTokens,
+          latencyMs: totalLatencyMs,
+          streaming: false,
+          vendorId: vendor.id,
+          isEstimated: false,
+          usageSource: 'PROVIDER_REPORTED',
+          clientPlatform: platform,
+          userAgent,
+          ipAddress: clientIp,
+          requestId,
+        }),
+      ]).catch((err) => console.error('[Gateway] Async /v1/responses logging failed:', err));
+      return;
     }
   } catch (err: any) {
     clearTimeout(timeoutId);

@@ -24,8 +24,20 @@ export function releaseMasterReservation(requestId: string) {
  * Powered by Layer A upstream master accounting.
  * Zero hardcoded fallback numbers.
  */
+const masterAccountingCache = new Map<string, { data: any; cachedAt: number }>();
+const MASTER_ACCOUNTING_CACHE_TTL_MS = 10_000; // 10s hot-path cache
+
 export async function checkMasterCapacity(providerId?: string, requiredTokens = 1000) {
-  const upstream = await getUpstreamMasterAccounting(providerId);
+  const cacheKey = providerId || '__default__';
+  const cached = masterAccountingCache.get(cacheKey);
+  const now = Date.now();
+  const upstream =
+    cached && now - cached.cachedAt < MASTER_ACCOUNTING_CACHE_TTL_MS
+      ? cached.data
+      : await getUpstreamMasterAccounting(providerId).then((data) => {
+          masterAccountingCache.set(cacheKey, { data, cachedAt: Date.now() });
+          return data;
+        });
 
   if (upstream.providerId === 'none' || upstream.status === 'NOT_CONFIGURED') {
     return {

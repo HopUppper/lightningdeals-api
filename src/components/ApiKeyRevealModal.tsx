@@ -65,15 +65,15 @@ export const ApiKeyRevealModal: React.FC<ApiKeyRevealModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Modal Top Header */}
-          <div className="p-5 sm:p-6 bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-600 text-white flex items-center justify-between shrink-0 sticky top-0 z-10">
+          <div className="p-5 sm:p-6 bg-[#FAF9F7] border-b-2 border-[#18181B] text-[#18181B] flex items-center justify-between shrink-0 sticky top-0 z-10">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-                <Sparkles className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-mono text-[11px] font-bold uppercase tracking-wider">
+                <Check className="w-3.5 h-3.5" />
                 <span>{planName} Activated</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">Your API Key is Ready! 🎉</h2>
+              </span>
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">Your API Key is Ready</h2>
               {quotaDisplay && (
-                <p className="text-xs text-violet-100 font-mono">
+                <p className="text-xs text-[#52525B] font-mono">
                   Allocated Quota: {quotaDisplay} (Rolling every {windowHours}h)
                 </p>
               )}
@@ -81,7 +81,7 @@ export const ApiKeyRevealModal: React.FC<ApiKeyRevealModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              className="p-1.5 rounded-full border border-zinc-300 bg-white hover:bg-[#F3F2EF] text-[#18181B] transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

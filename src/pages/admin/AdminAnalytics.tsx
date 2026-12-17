@@ -234,27 +234,21 @@ export const AdminAnalytics: React.FC = () => {
       {/* Primary Real-Time Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Card 1: Active Users Right Now */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-3xl border border-indigo-900/40 shadow-xl group">
-          <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-            <Radio className="w-24 h-24 text-emerald-400" />
-          </div>
+        <div className="relative overflow-hidden bg-white text-[#18181B] p-6 rounded-2xl border border-zinc-200 shadow-xs">
           <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-bold text-slate-300 font-mono tracking-wider uppercase flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
+            <span className="text-xs font-bold text-zinc-600 font-mono tracking-wider uppercase flex items-center gap-2">
+              <span className="inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               Active Visitors Right Now
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30 font-mono">
-              REALTIME (5M)
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 font-mono">
+              LIVE (5M)
             </span>
           </div>
           <div className="flex items-baseline gap-3">
-            <div className="text-5xl font-black tracking-tight text-white font-mono">
+            <div className="text-4xl font-extrabold tracking-tight text-[#18181B] font-mono tabular-nums">
               {loading ? '...' : data?.liveActiveUsers || 0}
             </div>
-            <span className="text-xs text-emerald-400 font-bold flex items-center gap-1">
+            <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
               <TrendingUp className="w-3.5 h-3.5" /> Active Sessions
             </span>
           </div>

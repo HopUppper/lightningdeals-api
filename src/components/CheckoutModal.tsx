@@ -367,18 +367,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ plan, onClose }) =
             <>
               {/* Active Promotional Offer Banner */}
               {isPromoApplied && (
-                <div className="p-3.5 rounded-control bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border-2 border-amber-400/80 flex items-center justify-between gap-3 text-xs font-mono shadow-xs">
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 text-xs font-mono">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-xs animate-pulse">
-                      <Flame className="w-3 h-3 fill-current" />
-                      <span>{activeOffer?.badge || 'FLASH DEAL'}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-bold text-[10px] uppercase tracking-wider flex items-center gap-1">
+                      <Flame className="w-3 h-3" />
+                      <span>{activeOffer?.badge || 'PROMO'}</span>
                     </span>
-                    <span className="font-extrabold text-amber-950 text-xs sm:text-sm">
-                      {activeOffer?.title || '⚡ 2X LIGHTNING CREDITS SPECIAL'}
+                    <span className="font-bold text-amber-950 text-xs sm:text-sm">
+                      {activeOffer?.title || '2X Credits Offer'}
                     </span>
                   </div>
-                  <span className="text-amber-800 font-extrabold text-xs shrink-0 bg-amber-100/90 px-2 py-0.5 rounded border border-amber-300">
-                    +{estimatedEarnedCredits.toLocaleString()} Credits Back!
+                  <span className="text-amber-800 font-bold text-xs shrink-0 bg-white px-2 py-0.5 rounded border border-amber-300">
+                    +{estimatedEarnedCredits.toLocaleString()} Credits
                   </span>
                 </div>
               )}
@@ -407,11 +407,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ plan, onClose }) =
                         <span className="font-extrabold text-sm text-fg block">{plan.displayName || plan.name}</span>
                         <span className="text-[10px] font-mono text-violet-700 font-bold uppercase tracking-wider">
                           {isCreditPlan
-                            ? '⚡ Prepaid Usage Credits · 365 Days'
+                            ? 'Prepaid Usage Credits · 365 Days'
                             : isTokenPack
-                            ? '📦 Consumable Token Quota · 365 Days'
+                            ? 'Consumable Token Quota · 365 Days'
                             : plan.billingPeriod === 'yearly'
-                            ? '⚡ Annual Access · 365 Days'
+                            ? 'Annual Access · 365 Days'
                             : '30-Day Monthly Access'}
                         </span>
                       </div>

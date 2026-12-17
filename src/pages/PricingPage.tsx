@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Zap, Sparkles, Key, Clock, LifeBuoy } from 'lucide-react';
+import { Sparkles, Key, Clock, LifeBuoy } from 'lucide-react';
 import { SiteHeader } from '../components/SiteHeader';
 import { SiteFooter } from '../components/SiteFooter';
 import { PricingConfigurator } from '../components/PricingConfigurator';
@@ -18,10 +18,6 @@ export const PricingPage: React.FC = () => {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-3 max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE]">
-                  <Zap className="w-3.5 h-3.5 text-[#6D28D9]" />
-                  <span>Interactive Plan Configurator</span>
-                </div>
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#18181B]">
                   Find the right plan for your AI workflow.
                 </h1>

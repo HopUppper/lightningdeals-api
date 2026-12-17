@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Cpu, Layers, ShieldCheck, Zap, Terminal } from 'lucide-react';
+import { ArrowRight, BookOpen, Cpu, Layers, ShieldCheck, Terminal } from 'lucide-react';
 
 export const AxHero: React.FC = () => {
   const gatewayFamilies = [
@@ -15,11 +15,6 @@ export const AxHero: React.FC = () => {
       <div className="mx-auto grid max-w-6xl items-center gap-10 lg:gap-12 px-4 sm:px-6 lg:grid-cols-12">
         {/* Left Column: Editorial Headline & CTAs */}
         <div className="min-w-0 lg:col-span-7 space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#18181B] bg-white px-3.5 py-1 text-xs font-mono font-bold text-[#18181B] shadow-[2px_2px_0_0_#18181B]">
-            <Zap className="w-3.5 h-3.5 text-[#6D28D9] fill-current" />
-            <span>UNIFIED AI API GATEWAY</span>
-          </div>
-
           <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold leading-[1.03] tracking-tight text-[#18181B]">
             One API. Access to the Intelligence of Multiple AI Models.
           </h1>

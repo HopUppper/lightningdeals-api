@@ -264,12 +264,12 @@ export const UserOrders: React.FC = () => {
         </div>
       )}
 
-      {/* Playful Header */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-pink-500 text-white flex items-center justify-center shadow-md shadow-violet-500/20">
-              <ShoppingBag className="w-6 h-6 fill-current" />
+            <div className="w-10 h-10 rounded-xl bg-[#6D28D9] border border-[#18181B] text-white flex items-center justify-center shadow-xs">
+              <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">

@@ -327,10 +327,10 @@ export const CheckKeyPage: React.FC = () => {
             <Sparkles className="w-3 h-3 text-[#6d28d9]" />
             <span>
               {isCredit
-                ? '⚡ API Usage Credits & Telemetry Inspector'
+                ? 'API Usage Credits & Telemetry Inspector'
                 : isToken
-                ? '📦 Consumable Token Quota Inspector'
-                : '🔄 Key Telemetry & Usage Inspector'}
+                ? 'Consumable Token Quota Inspector'
+                : 'Key Telemetry & Usage Inspector'}
             </span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#1c1917]">

@@ -81,7 +81,7 @@ export const AdminLayout: React.FC = () => {
       <header className="h-16 border-b border-[#ede8e1] bg-white sticky top-0 z-40 px-5 sm:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link to="/deez" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 to-purple-600 text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-xl bg-[#6D28D9] border-2 border-[#18181B] text-white flex items-center justify-center shadow-[2px_2px_0_0_#18181B]">
               <Zap className="w-4 h-4 fill-current text-white" />
             </div>
             <div className="flex items-baseline">

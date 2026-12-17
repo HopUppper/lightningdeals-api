@@ -38,9 +38,7 @@ import { SiteHeader } from './components/SiteHeader';
 import { AxHero } from './components/homepage/AxHero';
 import { AxModelMarquee } from './components/homepage/AxModelMarquee';
 import { AxPlanCategories } from './components/homepage/AxPlanCategories';
-import { AxFeaturedPlans } from './components/homepage/AxFeaturedPlans';
 import { AxHowItWorks } from './components/homepage/AxHowItWorks';
-import { AxWhyLightning } from './components/homepage/AxWhyLightning';
 import { AxFaqSection } from './components/homepage/AxFaqSection';
 import { SiteFooter } from './components/SiteFooter';
 import { SupportWidget } from './components/SupportWidget';
@@ -228,9 +226,7 @@ export const LandingPage: React.FC = () => {
         <AxHero />
         <AxModelMarquee />
         <AxPlanCategories />
-        <AxFeaturedPlans />
         <AxHowItWorks />
-        <AxWhyLightning />
         <AxFaqSection />
       </main>
       <SiteFooter />

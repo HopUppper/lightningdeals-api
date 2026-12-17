@@ -6,43 +6,27 @@ import { MERCHANT_IDENTITY } from '../../config/merchant';
 const FAQS = [
   {
     q: 'What is LightningAPI?',
-    a: 'LightningAPI (lightningapi.pro, operated by SIDH PRAKASH JAIN) is an AI API gateway and digital technology platform that provides unified API access to multiple AI model families through standard Anthropic- and OpenAI-compatible endpoints.',
-  },
-  {
-    q: 'What is an API key?',
-    a: 'An API key (such as ld_live_...) is a unique bearer credential generated for your account upon plan activation. You pass it in your application, IDE, or CLI authorization header to authenticate requests against your active plan quota or credit balance.',
+    a: 'LightningAPI (lightningapi.pro, operated by SIDH PRAKASH JAIN) provides unified Anthropic- and OpenAI-compatible API access through one gateway.',
   },
   {
     q: 'Which models are supported?',
-    a: 'Depending on the plan category you choose, LightningAPI supports Anthropic Claude models (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5), OpenAI models (GPT-4o, GPT-4.5, o1, o3-mini), Google Gemini (Gemini 4 Argon, 2.5 Pro, 2.5 Flash), and open-weights models (DeepSeek V3/R1, xAI Grok, Qwen, GLM).',
+    a: 'Depending on your plan: Claude Opus/Sonnet/Haiku/Fable, OpenAI GPT-4o/4.5/o1/o3-mini, Gemini 4 Argon, DeepSeek V3/R1, Grok, Qwen, and GLM.',
   },
   {
-    q: 'How do the five-hour rolling plans work?',
-    a: 'Five-hour rolling plans (Claude Max) provide a fixed token allowance calculated over a continuous 300-minute rolling window for the duration of your 30-day or 365-day subscription. Tokens used more than 5 hours ago automatically replenish into your available headroom.',
+    q: 'How do 5-hour rolling plans vs credit/token plans work?',
+    a: '5-hour rolling plans refresh your token allowance on a sliding 5-hour window. Credit and token plans deduct from a fixed balance or token pack as you use them.',
   },
   {
-    q: 'What is the difference between credit and token plans?',
-    a: 'API Credit plans (Claude + OpenAI) allocate a prepaid credit balance that is deducted per request based on model usage rates. Token plans allocate a fixed consumable number of tokens dedicated to a specific model family (OpenAI, Claude, or Local/open-weights models).',
+    q: 'How do I activate and monitor my key?',
+    a: 'After checkout, your API key is provisioned in Dashboard → API Keys. Track live usage in Dashboard → Usage or on the Verify Key page.',
   },
   {
-    q: 'How do I activate my API access?',
-    a: 'Select a plan, sign in or register, and complete checkout. Once payment is confirmed, automated provisioning activates your subscription and issues your API key in Dashboard → Orders & Receipts and Dashboard → API Keys.',
-  },
-  {
-    q: 'How do I monitor usage?',
-    a: 'Sign in to your Customer Dashboard and open Usage & Telemetry to view live token consumption, remaining rolling headroom or credit balance, and recent request logs. You can also inspect a key directly on the Verify Key page.',
-  },
-  {
-    q: 'What happens when my quota expires?',
-    a: 'On 5-hour rolling plans, reaching your 5-hour cap pauses new requests until older usage ages past 5 hours, and access ends when the 30-day or 365-day validity period expires unless renewed. On credit or token plans, requests pause once your balance reaches zero until you purchase a new pack.',
-  },
-  {
-    q: 'Can I use my existing API-compatible applications?',
-    a: 'Yes. You can point Claude Code CLI, Cursor, Windsurf, or standard Anthropic and OpenAI Python/Node.js SDKs to https://lightningapi.pro with your LightningAPI key.',
+    q: 'Can I use Claude Code, Codex, Cursor, or Python/Node SDKs?',
+    a: 'Yes. Point any OpenAI-compatible tool to https://lightningapi.pro/v1 or Anthropic-native tool to https://lightningapi.pro.',
   },
   {
     q: 'How do I contact support?',
-    a: `You can email ${MERCHANT_IDENTITY.supportEmail}, open a support ticket in Dashboard → Support, or message our engineering desk via the Contact page.`,
+    a: `Email ${MERCHANT_IDENTITY.supportEmail} or open a ticket in Dashboard → Support.`,
   },
 ];
 

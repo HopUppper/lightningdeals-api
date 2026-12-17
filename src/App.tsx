@@ -218,6 +218,7 @@ const AdminRewards = safeLazy(() => import('./pages/admin/AdminRewards').then(m 
 const AdminWhatsApp = safeLazy(() => import('./pages/admin/AdminWhatsApp').then(m => ({ default: m.AdminWhatsApp })));
 const AdminAIControl = safeLazy(() => import('./pages/admin/AdminAIControl').then(m => ({ default: m.AdminAIControl })));
 const AdminScaleMaxLive = safeLazy(() => import('./pages/admin/AdminScaleMaxLive').then(m => ({ default: m.AdminScaleMaxLive })));
+const AdminOpusMaxLive = safeLazy(() => import('./pages/admin/AdminOpusMaxLive').then(m => ({ default: m.AdminOpusMaxLive })));
 
 export const LandingPage: React.FC = () => {
   return (
@@ -361,6 +362,7 @@ export function App() {
                   <Route path="whatsapp-ai" element={<AdminAIControl />} />
                   <Route path="providers" element={<AdminProviders />} />
                   <Route path="scalemax" element={<AdminScaleMaxLive />} />
+                  <Route path="opusmax" element={<AdminOpusMaxLive />} />
                   <Route path="plans" element={<AdminPlans />} />
                   <Route path="customers" element={<AdminCustomers />} />
                   <Route path="keys" element={<AdminKeys />} />

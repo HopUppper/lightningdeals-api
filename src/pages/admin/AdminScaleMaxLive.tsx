@@ -44,8 +44,12 @@ interface ScaleMaxKeyTelemetry {
   lifetimeSpendUsd?: number;
   todaySpendUsd?: number;
   requestsTotal?: number;
+  requestsToday?: number | null;
   tokensInput?: number;
   tokensOutput?: number;
+  tokensTotal?: number;
+  tokensPurchased?: number | null;
+  tokensRemaining?: number | null;
   targetModels: string;
   endpoint: string;
   modelsCount: number;
@@ -218,31 +222,47 @@ export const AdminScaleMaxLive: React.FC = () => {
 
   const activeKeysCount = keys.filter((k) => k.status === 'HEALTHY').length;
   const totalModelsCount = keys.reduce((acc, k) => acc + (k.modelsCount || 0), 0);
-  const totalBalanceUsd = keys.reduce((acc, k) => acc + (k.creditsBalanceUsd || 0), 0);
+  const totalBalanceUsd = keys.reduce((acc, k) => acc + (Number(k.creditsBalanceUsd) || 0), 0);
+  const totalTodaySpendUsd = keys.reduce((acc, k) => acc + (Number(k.todaySpendUsd) || 0), 0);
+  const totalLifetimeSpendUsd = keys.reduce((acc, k) => acc + (Number(k.lifetimeSpendUsd) || 0), 0);
+  const totalRequestsAll = keys.reduce((acc, k) => acc + (Number(k.requestsTotal) || 0), 0);
+  const totalTokensUsed = keys.reduce(
+    (acc, k) => acc + (Number(k.tokensTotal) || (Number(k.tokensInput) || 0) + (Number(k.tokensOutput) || 0)),
+    0
+  );
+  const hasExplicitRemainingTokens = keys.some((k) => k.tokensRemaining !== null && k.tokensRemaining !== undefined);
+  const totalTokensRemaining = keys.reduce((acc, k) => acc + (Number(k.tokensRemaining) || 0), 0);
+
+  const formatCompactTokens = (num: number) => {
+    if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
+    if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+    if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+    return num.toLocaleString();
+  };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans">
       {/* ============================================================ */}
       {/* HEADER WITH LIVE AUTO-REFRESH CONTROLS                      */}
       {/* ============================================================ */}
-      <div className="bg-white border border-[#e5e7eb] rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_2px_rgba(24,24,27,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-violet-100 text-violet-700">
+            <div className="p-2 rounded-xl bg-violet-50 border border-violet-200/70 text-[#6D28D9]">
               <Server className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-extrabold text-[#111827] tracking-tight">
-                  ScaleMax Live Key Telemetry
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight font-display">
+                  ScaleMax Live Credits &amp; Token Keys
                 </h1>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  REAL-TIME UPSTREAM
+                  Live · {lastRefreshedAt.toLocaleTimeString()}
                 </span>
               </div>
-              <p className="text-xs text-[#6b7280]">
-                Direct live ping telemetry and mapping for all 3 ScaleMax supplier keys (Claude, OpenAI, Local).
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Real-time credits, token usage, and model availability retrieved directly from ScaleMax upstream.
               </p>
             </div>
           </div>
@@ -250,19 +270,19 @@ export const AdminScaleMaxLive: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Auto Refresh Toggle */}
-          <div className="flex items-center gap-1.5 bg-[#f9fafb] border border-[#e5e7eb] rounded-xl p-1 text-xs font-mono">
-            <span className="text-[11px] text-[#6b7280] px-2 font-bold">
-              {autoRefreshSecs > 0 ? `LIVE: ${autoRefreshSecs}s` : 'PAUSED'}
+          <div className="flex items-center gap-1 bg-[#FAF9F7] border border-zinc-200 rounded-xl p-1 text-xs">
+            <span className="text-[11px] text-zinc-500 px-2 font-medium">
+              {autoRefreshSecs > 0 ? `Auto: ${autoRefreshSecs}s` : 'Paused'}
             </span>
             {[2, 3, 5].map((sec) => (
               <button
                 key={sec}
                 type="button"
                 onClick={() => setAutoRefreshSecs(sec)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                   autoRefreshSecs === sec
-                    ? 'bg-violet-600 text-white shadow-xs'
-                    : 'text-[#6b7280] hover:text-[#111827]'
+                    ? 'bg-[#6D28D9] text-white'
+                    : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
                 {sec}s
@@ -271,10 +291,10 @@ export const AdminScaleMaxLive: React.FC = () => {
             <button
               type="button"
               onClick={() => setAutoRefreshSecs(autoRefreshSecs === 0 ? 3 : 0)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                 autoRefreshSecs === 0
-                  ? 'bg-[#111827] text-white'
-                  : 'text-[#6b7280] hover:text-[#111827]'
+                  ? 'bg-zinc-900 text-white'
+                  : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
               {autoRefreshSecs === 0 ? 'Resume' : 'Pause'}
@@ -285,67 +305,69 @@ export const AdminScaleMaxLive: React.FC = () => {
             type="button"
             onClick={() => fetchLiveStatus(false)}
             disabled={isRefreshing}
-            className="px-3.5 py-2 rounded-xl bg-[#111827] hover:bg-black text-white text-xs font-bold shadow-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            className="ui-button-primary text-xs px-3.5 gap-2 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>{isRefreshing ? 'Syncing...' : 'Refresh All'}</span>
+            <span>{isRefreshing ? 'Syncing...' : 'Refresh Now'}</span>
           </button>
         </div>
       </div>
 
       {/* ============================================================ */}
-      {/* SUMMARY KPI RIBBON                                           */}
+      {/* TOP REMAINING BALANCE & CAPACITY STRIP (MOST IMPORTANT)      */}
       {/* ============================================================ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#e5e7eb] rounded-2xl p-5 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#6b7280]">
-            <span>Active Supplier Keys</span>
+        <div className="bg-white border border-emerald-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+            <span>Remaining Credits (USD)</span>
+            <DollarSign className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-bold font-display text-emerald-700 tabular-nums tracking-tight">
+            ${totalBalanceUsd.toFixed(2)}
+          </div>
+          <p className="text-xs text-zinc-500 tabular-nums">
+            Today: ${totalTodaySpendUsd.toFixed(4)} · Lifetime: ${totalLifetimeSpendUsd.toFixed(2)}
+          </p>
+        </div>
+
+        <div className="bg-white border border-violet-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+            <span>{hasExplicitRemainingTokens ? 'Remaining Tokens' : 'Tokens Consumed'}</span>
+            <Coins className="w-4 h-4 text-[#6D28D9]" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {hasExplicitRemainingTokens ? formatCompactTokens(totalTokensRemaining) : formatCompactTokens(totalTokensUsed)}
+          </div>
+          <p className="text-xs text-zinc-500 tabular-nums">
+            {hasExplicitRemainingTokens
+              ? `Consumed: ${formatCompactTokens(totalTokensUsed)} · ${totalRequestsAll.toLocaleString()} reqs`
+              : `${totalRequestsAll.toLocaleString()} upstream requests`}
+          </p>
+        </div>
+
+        <div className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+            <span>Active ScaleMax Keys</span>
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
           </div>
-          <div className="text-2xl font-extrabold text-[#111827]">
-            {activeKeysCount} / {keys.length} Live Active
+          <div className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {activeKeysCount} / {keys.length}
           </div>
-          <p className="text-[11px] text-[#6b7280]">
-            Dual replacement keys online (Claude + Local)
+          <p className="text-xs text-zinc-500">
+            Claude + OpenAI &amp; Local Token pools
           </p>
         </div>
 
-        <div className="bg-white border border-[#e5e7eb] rounded-2xl p-5 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#6b7280]">
-            <span>Live Models Ingress</span>
-            <Sparkles className="w-4 h-4 text-violet-600" />
+        <div className="bg-white border border-zinc-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+            <span>Live Models Available</span>
+            <Sparkles className="w-4 h-4 text-[#6D28D9]" />
           </div>
-          <div className="text-2xl font-extrabold text-[#111827]">
-            {totalModelsCount} Models
+          <div className="text-2xl sm:text-3xl font-bold font-display text-zinc-950 tabular-nums tracking-tight">
+            {totalModelsCount}
           </div>
-          <p className="text-[11px] text-[#6b7280]">
-            32 Frontier (Claude/OpenAI) + 45 Local models
-          </p>
-        </div>
-
-        <div className="bg-white border border-[#e5e7eb] rounded-2xl p-5 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#6b7280]">
-            <span>Wholesale Architecture</span>
-            <Coins className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-700">
-            Token Capacity Pools
-          </div>
-          <p className="text-[11px] text-[#6b7280]">
-            sm_live_9438 (Claude+OpenAI) & sm_live_8bea (Local) Active
-          </p>
-        </div>
-
-        <div className="bg-white border border-[#e5e7eb] rounded-2xl p-5 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#6b7280]">
-            <span>Last Telemetry Sync</span>
-            <Clock className="w-4 h-4 text-violet-600" />
-          </div>
-          <div className="text-sm font-bold font-mono text-[#111827]">
-            {lastRefreshedAt.toLocaleTimeString()}
-          </div>
-          <p className="text-[11px] text-[#6b7280]">
-            Auto-polling upstream every {autoRefreshSecs}s
+          <p className="text-xs text-zinc-500">
+            Auto-syncing every {autoRefreshSecs > 0 ? `${autoRefreshSecs}s` : 'manual'}
           </p>
         </div>
       </div>

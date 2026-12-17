@@ -668,8 +668,12 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
               lifetimeSpendUsd: data.credits?.lifetime_spend ?? 0,
               todaySpendUsd: data.credits?.today_spend ?? 0,
               requestsTotal: data.requests?.total ?? 0,
+              requestsToday: data.requests?.today ?? null,
               tokensInput: data.tokens?.input ?? 0,
               tokensOutput: data.tokens?.output ?? 0,
+              tokensTotal: data.tokens?.total ?? (Number(data.tokens?.input || 0) + Number(data.tokens?.output || 0)),
+              tokensPurchased: data.tokens?.purchased ?? data.tokens?.total_purchased ?? data.tokens?.limit ?? null,
+              tokensRemaining: data.tokens?.remaining ?? data.tokens?.available ?? null,
               targetModels: item.targetModels,
               endpoint: item.endpoint,
               modelsCount: modelsList.length,
@@ -893,6 +897,389 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
     });
   } catch (err: any) {
     console.error('Failed to update ScaleMax key:', err);
+    return res.status(500).json({ error: { message: err.message || 'Database update failed' } });
+  }
+});
+
+// ============================================================================
+// OPUSMAX LIVE 5-HOUR ROLLING WINDOW TELEMETRY (CLAUDE + CODEX)
+// ============================================================================
+
+async function fetchOpusMaxKeyStatus(params: {
+  slot: string;
+  label: string;
+  family: 'claude' | 'codex' | 'other';
+  providerId?: string;
+  baseUrl: string;
+  secretKey: string;
+  configuredAllowance?: number;
+  windowHours?: number;
+}) {
+  const { slot, label, family, providerId, baseUrl, secretKey, configuredAllowance = 5_000_000, windowHours = 5 } = params;
+  const cleanBaseUrl = (baseUrl || 'https://api.opusmax.pro').replace(/\/+$/, '');
+
+  if (!secretKey) {
+    return {
+      slot,
+      label,
+      family,
+      providerId: providerId || null,
+      baseUrl: cleanBaseUrl,
+      keyPrefix: 'Not Configured',
+      status: 'UNCONFIGURED' as const,
+      latencyMs: null,
+      windowHours,
+      limitTokens: configuredAllowance,
+      consumedTokens: 0,
+      remainingTokens: 0,
+      usagePercent: 0,
+      remainingPercent: 0,
+      windowActive: false,
+      windowStartedAt: null,
+      windowResetAt: null,
+      resetSeconds: null,
+      isActive: false,
+      isExpired: false,
+      isOverLimit: false,
+      error: 'API key not configured in environment or database',
+    };
+  }
+
+  const keyPrefix = secretKey.slice(0, 12) + '••••••••';
+  const start = Date.now();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
+    const resp = await fetch(`${cleanBaseUrl}/api/key-status?key=${encodeURIComponent(secretKey)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': 'LightningAPI-Admin/1.0' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    const latencyMs = Date.now() - start;
+
+    if (!resp.ok) {
+      let errMsg = `Upstream returned HTTP ${resp.status}`;
+      try {
+        const errJson: any = await resp.json();
+        errMsg = errJson?.error?.message || errJson?.message || errMsg;
+      } catch {}
+      return {
+        slot,
+        label,
+        family,
+        providerId: providerId || null,
+        baseUrl: cleanBaseUrl,
+        keyPrefix,
+        status: resp.status === 401 || resp.status === 403 ? ('AUTH_FAILED' as const) : ('ERROR' as const),
+        statusCode: resp.status,
+        latencyMs,
+        windowHours,
+        limitTokens: configuredAllowance,
+        consumedTokens: 0,
+        remainingTokens: 0,
+        usagePercent: 0,
+        remainingPercent: 0,
+        windowActive: false,
+        windowStartedAt: null,
+        windowResetAt: null,
+        resetSeconds: null,
+        isActive: false,
+        isExpired: false,
+        isOverLimit: false,
+        error: errMsg,
+      };
+    }
+
+    const data: any = await resp.json();
+    let limitTokens = configuredAllowance > 0 ? configuredAllowance : 5_000_000;
+    if (typeof data.planName === 'string') {
+      const xMatch = data.planName.match(/(\d+)\s*x/i);
+      if (xMatch) {
+        limitTokens = parseInt(xMatch[1], 10) * 1_000_000;
+      }
+    }
+
+    const usagePercent = typeof data.usagePercent === 'number' ? Number(data.usagePercent) : 0;
+    const remainingPercent = Math.max(0, Math.min(100, Number((100 - usagePercent).toFixed(2))));
+    const consumedTokens = Math.round((limitTokens * usagePercent) / 100);
+    const remainingTokens = Math.max(0, limitTokens - consumedTokens);
+
+    const now = Date.now();
+    const resetAtMs = data.windowResetAt ? new Date(data.windowResetAt).getTime() : null;
+    const resetSeconds = resetAtMs && !Number.isNaN(resetAtMs) ? Math.max(0, Math.floor((resetAtMs - now) / 1000)) : null;
+
+    const isHealthy = Boolean(data.isActive && !data.isExpired);
+
+    return {
+      slot,
+      label,
+      family,
+      providerId: providerId || null,
+      baseUrl: cleanBaseUrl,
+      keyPrefix: data.keyPrefix || keyPrefix,
+      status: !isHealthy ? ('INACTIVE' as const) : data.isOverLimit ? ('OVER_LIMIT' as const) : ('HEALTHY' as const),
+      latencyMs,
+      planName: data.planName || `${family === 'codex' ? 'Codex' : 'Claude'} 5h Rolling`,
+      windowHours,
+      limitTokens,
+      consumedTokens,
+      remainingTokens,
+      usagePercent,
+      remainingPercent,
+      windowActive: Boolean(data.windowActive),
+      windowStartedAt: data.windowStartedAt || null,
+      windowResetAt: data.windowResetAt || null,
+      resetSeconds,
+      rateLimitRpm: data.rateLimit ?? null,
+      totalRequests: data.totalRequests ?? 0,
+      last24hRequests: data.last24h?.requests ?? 0,
+      lastUsedAt: data.lastUsedAt || null,
+      expiresAt: data.expiresAt || null,
+      createdAt: data.createdAt || null,
+      isActive: Boolean(data.isActive),
+      isExpired: Boolean(data.isExpired),
+      isOverLimit: Boolean(data.isOverLimit),
+      byModel: data.byModel || null,
+      recentLogs: Array.isArray(data.recentLogs) ? data.recentLogs.slice(0, 10) : [],
+    };
+  } catch (err: any) {
+    return {
+      slot,
+      label,
+      family,
+      providerId: providerId || null,
+      baseUrl: cleanBaseUrl,
+      keyPrefix,
+      status: 'UNREACHABLE' as const,
+      latencyMs: Date.now() - start,
+      windowHours,
+      limitTokens: configuredAllowance,
+      consumedTokens: 0,
+      remainingTokens: 0,
+      usagePercent: 0,
+      remainingPercent: 0,
+      windowActive: false,
+      windowStartedAt: null,
+      windowResetAt: null,
+      resetSeconds: null,
+      isActive: false,
+      isExpired: false,
+      isOverLimit: false,
+      error: err.message || 'Connection timeout to OpusMax upstream',
+    };
+  }
+}
+
+// GET /api/admin/providers/opusmax/live-status - Real-time OpusMax 5h rolling window status (Claude + Codex)
+router.get('/providers/opusmax/live-status', async (_req: AuthRequest, res: Response) => {
+  try {
+    const dbProviders = await prisma.vendorProvider.findMany({
+      where: {
+        OR: [
+          { slug: { contains: 'opus', mode: 'insensitive' } },
+          { name: { contains: 'opus', mode: 'insensitive' } },
+          { baseUrl: { contains: 'opusmax', mode: 'insensitive' } },
+          { slug: { contains: 'codex', mode: 'insensitive' } },
+          { name: { contains: 'codex', mode: 'insensitive' } },
+          { capacityModel: 'rolling_window' },
+        ],
+      },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    // Exclude ScaleMax if it ever appeared
+    const rollingProviders = dbProviders.filter(
+      (p) => !/scalemax/i.test(p.slug || '') && !/scalemax/i.test(p.name || '')
+    );
+
+    const claudeProvider = rollingProviders.find(
+      (p) =>
+        /claude|anthropic/i.test(p.providerType || '') ||
+        /claude|opus/i.test(p.slug || '') ||
+        /claude|opus/i.test(p.name || '')
+    );
+    const codexProvider = rollingProviders.find(
+      (p) =>
+        p.id !== claudeProvider?.id &&
+        (/codex|openai|lotus/i.test(p.providerType || '') ||
+          /codex|lotus/i.test(p.slug || '') ||
+          /codex|openai|lotus/i.test(p.name || ''))
+    );
+
+    const claudeKey =
+      (claudeProvider?.masterApiKeyEncrypted ? decryptText(claudeProvider.masterApiKeyEncrypted) : '') ||
+      process.env.OPUSMAX_CLAUDE_API_KEY ||
+      process.env.OPUSMAX_MASTER_API_KEY ||
+      process.env.ANTHROPIC_MASTER_API_KEY ||
+      '';
+
+    const codexKey =
+      (codexProvider?.masterApiKeyEncrypted ? decryptText(codexProvider.masterApiKeyEncrypted) : '') ||
+      process.env.OPUSMAX_CODEX_API_KEY ||
+      process.env.CODEX_MASTER_API_KEY ||
+      process.env.LOTUSAI_MASTER_API_KEY ||
+      '';
+
+    const targets: Array<Parameters<typeof fetchOpusMaxKeyStatus>[0]> = [
+      {
+        slot: 'claude',
+        label: claudeProvider?.name || 'OpusMax Claude (5h Rolling)',
+        family: 'claude',
+        providerId: claudeProvider?.id,
+        baseUrl: claudeProvider?.baseUrl || 'https://api.opusmax.pro',
+        secretKey: claudeKey,
+        configuredAllowance: Number(claudeProvider?.windowAllowance || claudeProvider?.configuredLimitTokens || 5_000_000),
+        windowHours: claudeProvider?.windowHours || 5,
+      },
+      {
+        slot: 'codex',
+        label: codexProvider?.name || 'OpusMax Codex (5h Rolling)',
+        family: 'codex',
+        providerId: codexProvider?.id,
+        baseUrl: codexProvider?.baseUrl || 'https://api.opusmax.pro',
+        secretKey: codexKey,
+        configuredAllowance: Number(codexProvider?.windowAllowance || codexProvider?.configuredLimitTokens || 5_000_000),
+        windowHours: codexProvider?.windowHours || 5,
+      },
+    ];
+
+    // Include any additional rolling-window providers beyond the primary two
+    for (const extra of rollingProviders) {
+      if (extra.id === claudeProvider?.id || extra.id === codexProvider?.id) continue;
+      const extraKey = extra.masterApiKeyEncrypted ? decryptText(extra.masterApiKeyEncrypted) : '';
+      targets.push({
+        slot: extra.slug || extra.id,
+        label: extra.name,
+        family: /codex|openai/i.test(extra.name + ' ' + extra.providerType) ? 'codex' : 'claude',
+        providerId: extra.id,
+        baseUrl: extra.baseUrl || 'https://api.opusmax.pro',
+        secretKey: extraKey,
+        configuredAllowance: Number(extra.windowAllowance || extra.configuredLimitTokens || 5_000_000),
+        windowHours: extra.windowHours || 5,
+      });
+    }
+
+    const keys = await Promise.all(targets.map(fetchOpusMaxKeyStatus));
+
+    return res.json({
+      success: true,
+      provider: 'OpusMax',
+      timestamp: new Date().toISOString(),
+      keys,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: { message: err.message } });
+  }
+});
+
+// POST /api/admin/providers/opusmax/validate-key - Validate an OpusMax 5h rolling key
+router.post('/providers/opusmax/validate-key', async (req: AuthRequest, res: Response) => {
+  const { apiKey, baseUrl } = req.body;
+  if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+    return res.status(400).json({ valid: false, error: 'API key is required' });
+  }
+
+  const result = await fetchOpusMaxKeyStatus({
+    slot: 'validate',
+    label: 'Validation Probe',
+    family: 'claude',
+    baseUrl: (typeof baseUrl === 'string' && baseUrl.trim()) || 'https://api.opusmax.pro',
+    secretKey: apiKey.trim(),
+  });
+
+  if (result.status === 'HEALTHY' || result.status === 'OVER_LIMIT') {
+    return res.json({
+      valid: true,
+      latencyMs: result.latencyMs,
+      planName: result.planName,
+      keyPrefix: result.keyPrefix,
+      usagePercent: result.usagePercent,
+      remainingPercent: result.remainingPercent,
+      windowResetAt: result.windowResetAt,
+      rateLimitRpm: result.rateLimitRpm,
+    });
+  }
+
+  return res.json({
+    valid: false,
+    error: result.error || `Key status returned ${result.status}`,
+  });
+});
+
+// POST /api/admin/providers/opusmax/update-key - Save/rotate an OpusMax Claude or Codex 5h rolling key
+router.post('/providers/opusmax/update-key', async (req: AuthRequest, res: Response) => {
+  const { slot, providerId, apiKey, baseUrl } = req.body;
+  if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+    return res.status(400).json({ error: { message: 'API key is required' } });
+  }
+
+  const cleanKey = apiKey.trim();
+  const cleanBaseUrl = ((typeof baseUrl === 'string' && baseUrl.trim()) || 'https://api.opusmax.pro').replace(/\/+$/, '');
+  const encrypted = encryptText(cleanKey);
+
+  try {
+    let target = providerId
+      ? await prisma.vendorProvider.findUnique({ where: { id: providerId } })
+      : null;
+
+    if (!target) {
+      const targetSlug = slot === 'codex' ? 'opusmax_codex' : 'opus_max';
+      target = await prisma.vendorProvider.findFirst({
+        where: {
+          OR: [
+            { slug: targetSlug },
+            ...(slot === 'codex'
+              ? [{ slug: { contains: 'codex', mode: 'insensitive' as const } }, { name: { contains: 'codex', mode: 'insensitive' as const } }]
+              : [{ slug: 'opusmax' }, { name: { contains: 'opusmax', mode: 'insensitive' as const } }]),
+          ],
+        },
+      });
+    }
+
+    if (target) {
+      await prisma.vendorProvider.update({
+        where: { id: target.id },
+        data: {
+          masterApiKeyEncrypted: encrypted,
+          baseUrl: cleanBaseUrl,
+          capacityModel: 'rolling_window',
+          windowHours: target.windowHours || 5,
+          status: 'connected',
+        },
+      });
+    } else {
+      await prisma.vendorProvider.create({
+        data: {
+          name: slot === 'codex' ? 'OpusMax Codex (5h Rolling)' : 'OpusMax Claude (5h Rolling)',
+          slug: slot === 'codex' ? 'opusmax_codex' : 'opus_max',
+          providerType: slot === 'codex' ? 'openai' : 'anthropic',
+          protocol: slot === 'codex' ? 'openai-compatible' : 'anthropic',
+          baseUrl: cleanBaseUrl,
+          masterApiKeyEncrypted: encrypted,
+          status: 'connected',
+          capacityModel: 'rolling_window',
+          windowHours: 5,
+          windowAllowance: BigInt(5_000_000),
+          availableTokens: BigInt(5_000_000),
+        },
+      });
+    }
+
+    if (slot === 'codex') {
+      process.env.OPUSMAX_CODEX_API_KEY = cleanKey;
+    } else {
+      process.env.OPUSMAX_MASTER_API_KEY = cleanKey;
+      process.env.OPUSMAX_CLAUDE_API_KEY = cleanKey;
+    }
+
+    return res.json({
+      success: true,
+      slot,
+      prefix: cleanKey.slice(0, 12) + '••••••••',
+    });
+  } catch (err: any) {
+    console.error('Failed to update OpusMax key:', err);
     return res.status(500).json({ error: { message: err.message || 'Database update failed' } });
   }
 });

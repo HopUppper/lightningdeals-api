@@ -87,9 +87,10 @@ export const AdminLayout: React.FC = () => {
     {
       title: 'Suppliers & Gateway',
       items: [
+        { name: 'ScaleMax Live', path: '/deez/scalemax', icon: ShieldCheck, badge: 'CREDITS' },
+        { name: 'OpusMax Live', path: '/deez/opusmax', icon: Zap, badge: '5H' },
         { name: 'Providers', path: '/deez/providers', icon: Server },
         { name: 'API Keys', path: '/deez/keys', icon: Key },
-        { name: 'Live Key Pool', path: '/deez/scalemax', icon: ShieldCheck, badge: 'LIVE' },
         { name: 'Usage', path: '/deez/usage', icon: Activity },
         { name: 'AI Control', path: '/deez/ai-control', icon: Bot },
       ],

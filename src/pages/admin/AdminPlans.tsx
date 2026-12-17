@@ -36,6 +36,9 @@ export const AdminPlans: React.FC = () => {
   const [quickPricePlanId, setQuickPricePlanId] = useState<string | null>(null);
   const [quickPriceValue, setQuickPriceValue] = useState<string>('');
   const [savingQuickPrice, setSavingQuickPrice] = useState(false);
+  const [planSearch, setPlanSearch] = useState('');
+  const [inlinePrices, setInlinePrices] = useState<Record<string, string>>({});
+  const [savingInlineId, setSavingInlineId] = useState<string | null>(null);
   const [trialsDisabled, setTrialsDisabled] = useState(false);
   const [togglingTrials, setTogglingTrials] = useState(false);
 
@@ -623,10 +626,56 @@ export const AdminPlans: React.FC = () => {
     }
   };
 
+  const handleSaveInlinePrice = async (plan: any, rawValue: string) => {
+    const nextPrice = Number(rawValue);
+    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+      alert('Enter a valid positive INR price');
+      return;
+    }
+    setSavingInlineId(plan.id);
+    try {
+      const res = await adminFetch(`/api/admin/plans-catalog/${plan.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...plan,
+          tokenAllowance: Number(plan.tokenAllowance),
+          priceInr: nextPrice,
+          features: Array.isArray(plan.features) ? plan.features : [],
+        }),
+      });
+      if (res.ok) {
+        setInlinePrices((prev) => {
+          const copy = { ...prev };
+          delete copy[plan.id];
+          return copy;
+        });
+        await loadData();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('lightning_plans_updated'));
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error?.message || 'Failed to update price');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Network error');
+    } finally {
+      setSavingInlineId(null);
+    }
+  };
+
   const filteredPlans = useMemo(() => {
-    if (categoryFilter === 'ALL') return plans;
-    return plans.filter((p) => p.planCategory === categoryFilter);
-  }, [plans, categoryFilter]);
+    const q = planSearch.trim().toLowerCase();
+    return plans.filter((p) => {
+      if (categoryFilter !== 'ALL' && p.planCategory !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.displayName || '').toLowerCase().includes(q) ||
+        (p.planCategory || '').toLowerCase().includes(q)
+      );
+    });
+  }, [plans, categoryFilter, planSearch]);
 
   // Margin calculation in modal
   const computedMargin = useMemo(() => {
@@ -639,424 +688,291 @@ export const AdminPlans: React.FC = () => {
   }, [planForm.priceInr, planForm.supplierCostInr, planForm.minGrossMarginPct]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="space-y-6 font-sans">
+      {/* Clean Editorial Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
         <div>
-          <h1 className="text-xl font-bold text-fg flex items-center gap-2">
-            <Zap className="w-5 h-5 text-violet-600" />
-            Plans, Offers & Pricing Engine
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight">
+            Plans &amp; Pricing
           </h1>
-          <p className="text-xs text-muted font-mono mt-0.5">
-            Admin single source of truth: 5 distinct plan categories, wholesale economics, margins, and active quotas
+          <p className="text-sm text-zinc-500 mt-1">
+            Edit any plan price directly in the table, toggle availability, or create a new plan.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {activeTab === 'plans' && (
             <button
               onClick={handleOpenNewPlanModal}
-              className="ui-button-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5"
+              className="ui-button-brand text-xs px-4 gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              CREATE NEW PLAN
+              <span>New Plan</span>
             </button>
           )}
 
           {activeTab === 'coupons' && (
             <button
               onClick={handleOpenNewCouponModal}
-              className="ui-button-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 bg-[#059669] hover:bg-[#047857] border-[#059669]"
+              className="ui-button-brand text-xs px-4 gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              CREATE PROMO CODE
+              <span>New Promo Code</span>
             </button>
           )}
 
           <button
             onClick={loadData}
-            className="p-2 border border-border rounded-control bg-card text-muted hover:text-fg hover:bg-subtle"
+            className="ui-button-secondary text-xs px-3"
             title="Refresh"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="technical-panel p-4 space-y-1">
-          <span className="text-[11px] font-mono text-muted uppercase">Active Plans</span>
-          <div className="text-xl font-bold font-mono text-fg tabular-nums">
-            {plans.filter((p) => p.enabled).length} <span className="text-xs text-muted font-normal">/ {plans.length}</span>
-          </div>
-          <p className="text-[10px] text-muted font-mono">5 Distinct Categories</p>
-        </div>
-
-        <div className="technical-panel p-4 space-y-1">
-          <span className="text-[11px] font-mono text-muted uppercase">Wholesale Rates</span>
-          <div className="text-xl font-bold font-mono text-fg tabular-nums">
-            {supplierRates.length}
-          </div>
-          <p className="text-[10px] text-muted font-mono">17 Reference Baselines</p>
-        </div>
-
-        <div className="technical-panel p-4 space-y-1">
-          <span className="text-[11px] font-mono text-muted uppercase">Live Subscriptions</span>
-          <div className="text-xl font-bold font-mono text-accent tabular-nums">
-            {overview?.activeSubscriptions || 0}
-          </div>
-          <p className="text-[10px] text-muted font-mono">Active customer keys</p>
-        </div>
-
-        <div className="technical-panel p-4 space-y-1">
-          <span className="text-[11px] font-mono text-muted uppercase">Today's Revenue</span>
-          <div className="text-xl font-bold font-mono text-fg tabular-nums">
-            ₹{(overview?.todayRevenueInr || 0).toLocaleString()}
-          </div>
-          <p className="text-[10px] text-muted font-mono">{overview?.todaySalesCount || 0} orders today</p>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="flex border-b border-border space-x-6 text-xs font-mono font-bold overflow-x-auto">
+      {/* Clean Tab Strip */}
+      <div className="flex border-b border-zinc-200 space-x-6 text-xs font-medium overflow-x-auto">
         <button
           onClick={() => setActiveTab('plans')}
-          className={`pb-3 flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+          className={`pb-3 flex items-center gap-1.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'plans'
-              ? 'border-accent text-accent'
-              : 'border-transparent text-muted hover:text-fg'
+              ? 'border-[#6D28D9] text-[#6D28D9] font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-950'
           }`}
         >
-          <Zap className="w-4 h-4" />
-          FIVE-PLAN CATALOG ({plans.length})
+          <span>Plans ({plans.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('supplier-rates')}
-          className={`pb-3 flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+          className={`pb-3 flex items-center gap-1.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'supplier-rates'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-muted hover:text-fg'
+              ? 'border-[#6D28D9] text-[#6D28D9] font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-950'
           }`}
         >
-          <TrendingUp className="w-4 h-4" />
-          SUPPLIER WHOLESALE RATES ({supplierRates.length})
+          <span>Wholesale Rates ({supplierRates.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('coupons')}
-          className={`pb-3 flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+          className={`pb-3 flex items-center gap-1.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'coupons'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-muted hover:text-fg'
+              ? 'border-[#6D28D9] text-[#6D28D9] font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-950'
           }`}
         >
-          <Tag className="w-4 h-4" />
-          COUPONS & PROMO CODES ({coupons.length})
+          <span>Coupons ({coupons.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('subscriptions')}
-          className={`pb-3 flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+          className={`pb-3 flex items-center gap-1.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'subscriptions'
-              ? 'border-accent text-accent'
-              : 'border-transparent text-muted hover:text-fg'
+              ? 'border-[#6D28D9] text-[#6D28D9] font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-950'
           }`}
         >
-          <Users className="w-4 h-4" />
-          CUSTOMER SUBSCRIPTIONS ({subscriptions.length})
+          <span>Subscriptions ({subscriptions.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('trials')}
-          className={`pb-3 flex items-center gap-2 border-b-2 whitespace-nowrap transition-colors ${
+          className={`pb-3 flex items-center gap-1.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
             activeTab === 'trials'
-              ? 'border-accent text-accent'
-              : 'border-transparent text-muted hover:text-fg'
+              ? 'border-[#6D28D9] text-[#6D28D9] font-semibold'
+              : 'border-transparent text-zinc-500 hover:text-zinc-950'
           }`}
         >
-          <ShieldCheck className="w-4 h-4" />
-          FREE TRIAL CLAIMS ({trials.length})
+          <span>Trial Claims ({trials.length})</span>
         </button>
       </div>
 
       {/* ============================================================ */}
-      {/* TAB 1: FIVE-PLAN CATALOG                                     */}
+      {/* TAB 1: CLEAN INLINE-EDITABLE PLANS TABLE                     */}
       {/* ============================================================ */}
       {activeTab === 'plans' && (
-        <div className="space-y-5">
-          {/* Category Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-subtle/50 rounded-control border border-border">
-            <button
-              onClick={() => setCategoryFilter('ALL')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'ALL'
-                  ? 'bg-white text-fg shadow-xs border border-border'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              All Plans ({plans.length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('claude_max_rolling')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'claude_max_rolling'
-                  ? 'bg-purple-100 text-purple-900 shadow-xs border border-purple-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 1: Claude Max (5h Rolling) ({plans.filter((p) => p.planCategory === 'claude_max_rolling').length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('claude_openai_credits')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'claude_openai_credits'
-                  ? 'bg-emerald-100 text-emerald-900 shadow-xs border border-emerald-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 2: Claude + OpenAI (Credits) ({plans.filter((p) => p.planCategory === 'claude_openai_credits').length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('openai_tokens')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'openai_tokens'
-                  ? 'bg-blue-100 text-blue-900 shadow-xs border border-blue-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 3: OpenAI (Tokens) ({plans.filter((p) => p.planCategory === 'openai_tokens').length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('claude_tokens')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'claude_tokens'
-                  ? 'bg-indigo-100 text-indigo-900 shadow-xs border border-indigo-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 4: Claude (Tokens) ({plans.filter((p) => p.planCategory === 'claude_tokens').length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('local_models_tokens')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'local_models_tokens'
-                  ? 'bg-amber-100 text-amber-900 shadow-xs border border-amber-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 5: Local Models (Tokens) ({plans.filter((p) => p.planCategory === 'local_models_tokens').length})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('openai_max_rolling')}
-              className={`px-3 py-1.5 rounded-control text-xs font-mono font-bold transition-all ${
-                categoryFilter === 'openai_max_rolling'
-                  ? 'bg-cyan-100 text-cyan-900 shadow-xs border border-cyan-300'
-                  : 'text-muted hover:text-fg'
-              }`}
-            >
-              Plan 6: OpenAI Max (5h Rolling) ({plans.filter((p) => p.planCategory === 'openai_max_rolling').length})
-            </button>
+        <div className="space-y-4">
+          {/* Search + Category Pills */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <input
+              type="text"
+              value={planSearch}
+              onChange={(e) => setPlanSearch(e.target.value)}
+              placeholder="Search plans..."
+              className="w-full lg:w-64 px-3.5 py-2 text-xs bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-[#6D28D9]"
+            />
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                ['ALL', `All (${plans.length})`],
+                ['claude_max_rolling', `Claude Max 5h (${plans.filter((p) => p.planCategory === 'claude_max_rolling').length})`],
+                ['claude_openai_credits', `API Credits (${plans.filter((p) => p.planCategory === 'claude_openai_credits').length})`],
+                ['openai_tokens', `OpenAI Tokens (${plans.filter((p) => p.planCategory === 'openai_tokens').length})`],
+                ['claude_tokens', `Claude Tokens (${plans.filter((p) => p.planCategory === 'claude_tokens').length})`],
+                ['local_models_tokens', `Local Tokens (${plans.filter((p) => p.planCategory === 'local_models_tokens').length})`],
+                ['openai_max_rolling', `Codex 5h (${plans.filter((p) => p.planCategory === 'openai_max_rolling').length})`],
+              ].map(([catId, label]) => (
+                <button
+                  key={catId}
+                  onClick={() => setCategoryFilter(catId)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    categoryFilter === catId
+                      ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                      : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-950'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Plans Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {filteredPlans.map((p) => {
-              const catBadge = getCategoryBadge(p.planCategory);
-              const margin = p.supplierCostInr != null ? p.priceInr - p.supplierCostInr : null;
-              const marginPct = p.grossMarginPct != null ? p.grossMarginPct : null;
+          {/* Clean Inline-Editable Plans Table */}
+          <div className="bg-white border border-zinc-200 rounded-2xl shadow-[0_1px_2px_rgba(24,24,27,0.04)] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left text-xs">
+                <thead className="bg-[#FAF9F7] border-b border-zinc-200 text-zinc-500">
+                  <tr>
+                    <th className="py-3 px-4">Plan</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Quota / Validity</th>
+                    <th className="py-3 px-4">Price (₹)</th>
+                    <th className="py-3 px-4">Margin</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {filteredPlans.map((p) => {
+                    const catBadge = getCategoryBadge(p.planCategory);
+                    const margin = p.supplierCostInr != null ? p.priceInr - p.supplierCostInr : null;
+                    const marginPct = p.grossMarginPct != null ? p.grossMarginPct : null;
+                    const draftPrice = inlinePrices[p.id] !== undefined ? inlinePrices[p.id] : String(p.priceInr);
+                    const isDirty = inlinePrices[p.id] !== undefined && Number(inlinePrices[p.id]) !== p.priceInr;
 
-              return (
-                <div
-                  key={p.id}
-                  className={`p-5 rounded-panel bg-card border flex flex-col justify-between space-y-4 shadow-xs transition-all relative ${
-                    p.featured
-                      ? 'border-2 border-violet-500 shadow-md shadow-violet-500/10'
-                      : 'border-border hover:border-violet-300'
-                  } ${!p.enabled ? 'opacity-60 bg-subtle/40' : ''}`}
-                >
-                  {/* Badges */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded border ${catBadge.bg}`}>
-                      {catBadge.label}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      {p.badge && (
-                        <span className="text-[10px] font-mono font-bold uppercase text-white bg-violet-600 px-2 py-0.5 rounded shadow-xs">
-                          {p.badge}
-                        </span>
-                      )}
-                      <span
-                        className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded ${
-                          p.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {p.enabled ? 'ACTIVE' : 'DISABLED'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Plan Info */}
-                  <div className="space-y-2">
-                    <div>
-                      <h3 className="text-xl font-extrabold text-fg">{p.name}</h3>
-                      <p className="text-xs text-muted font-mono">{p.displayName}</p>
-                    </div>
-
-                    <p className="text-xs text-muted min-h-[32px] line-clamp-2">
-                      {p.tagline || 'Custom AI compute quota architecture'}
-                    </p>
-
-                    {/* Customer Pricing */}
-                    <div className="pt-2 border-t border-border flex items-center justify-between gap-2 font-mono">
-                      {quickPricePlanId === p.id ? (
-                        <div className="flex items-center gap-1.5 w-full">
-                          <span className="text-sm font-bold text-muted">₹</span>
-                          <input
-                            type="number"
-                            min={1}
-                            value={quickPriceValue}
-                            onChange={(e) => setQuickPriceValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveQuickPrice(p);
-                              if (e.key === 'Escape') setQuickPricePlanId(null);
-                            }}
-                            autoFocus
-                            className="w-28 px-2 py-1 text-sm font-bold border border-[#6D28D9] rounded bg-white text-fg focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            disabled={savingQuickPrice}
-                            onClick={() => handleSaveQuickPrice(p)}
-                            className="px-2 py-1 rounded bg-[#6D28D9] text-white text-[11px] font-semibold hover:bg-[#5B21B6] disabled:opacity-50"
-                          >
-                            {savingQuickPrice ? '...' : 'Save'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setQuickPricePlanId(null)}
-                            className="px-2 py-1 rounded border border-border text-[11px] text-muted hover:text-fg"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-extrabold text-fg">₹{p.priceInr.toLocaleString()}</span>
-                            {p.planType === 'window' && p.originalPriceInr && (
-                              <span className="text-xs text-muted line-through">₹{p.originalPriceInr.toLocaleString()}</span>
+                    return (
+                      <tr key={p.id} className={!p.enabled ? 'opacity-60' : ''}>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-zinc-950 text-sm flex items-center gap-1.5">
+                            <span>{p.name}</span>
+                            {p.featured && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-50 text-[#6D28D9] border border-violet-200 font-medium">
+                                Featured
+                              </span>
                             )}
-                            <span className="text-xs text-muted">
-                              {p.planType === 'token' ? '(One-time)' : `/ ${p.validityDays}d`}
-                            </span>
                           </div>
+                          <div className="text-[11px] text-zinc-500">{p.displayName}</div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${catBadge.bg}`}>
+                            {catBadge.label}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 text-zinc-700 whitespace-nowrap">
+                          {p.planCategory === 'claude_openai_credits' ? (
+                            <span className="font-medium text-emerald-700">
+                              ${(p.creditAmountUsd || ((p.priceInr * (p.creditMultiplier || 7)) / 100)).toFixed(2)} Credits · {p.validityDays}d
+                            </span>
+                          ) : p.planType === 'token' ? (
+                            <span>{p.tokenDisplay || `${(Number(p.tokenAllowance) / 1000000).toFixed(0)}M Tokens`}</span>
+                          ) : (
+                            <span>
+                              {p.tokenDisplay || `${Number(p.tokenAllowance) / 1000000}M / ${p.windowHours}h`} · {p.validityDays}d
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-zinc-400 font-medium">₹</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={draftPrice}
+                              onChange={(e) =>
+                                setInlinePrices((prev) => ({ ...prev, [p.id]: e.target.value }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && isDirty) handleSaveInlinePrice(p, draftPrice);
+                              }}
+                              className="w-24 px-2 py-1 text-xs font-semibold text-zinc-950 bg-[#FAF9F7] border border-zinc-200 rounded-lg focus:outline-none focus:border-[#6D28D9] focus:bg-white tabular-nums"
+                            />
+                            {isDirty && (
+                              <button
+                                type="button"
+                                disabled={savingInlineId === p.id}
+                                onClick={() => handleSaveInlinePrice(p, draftPrice)}
+                                className="px-2.5 py-1 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {savingInlineId === p.id ? '...' : 'Save'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap tabular-nums">
+                          {margin != null ? (
+                            <span className={`font-medium ${margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                              ₹{margin.toLocaleString()} {marginPct != null ? `(${marginPct}%)` : ''}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-400">—</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => {
-                              setQuickPricePlanId(p.id);
-                              setQuickPriceValue(String(p.priceInr));
-                            }}
-                            className="px-2 py-1 rounded border border-border text-[11px] font-mono font-semibold text-muted hover:text-fg hover:border-[#6D28D9] transition-colors"
-                            title="Quick edit price"
+                            onClick={() => handleTogglePlan(p.id)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-colors ${
+                              p.enabled
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-zinc-100 text-zinc-500 border-zinc-200 hover:bg-zinc-200'
+                            }`}
                           >
-                            Quick ₹
+                            {p.enabled ? 'Active' : 'Paused'}
                           </button>
-                        </>
-                      )}
-                    </div>
+                        </td>
 
-                    {/* Category-Specific Highlight */}
-                    {p.planCategory === 'claude_openai_credits' && (
-                      <div className="p-2 rounded bg-emerald-50 border border-emerald-200 text-xs font-mono text-emerald-900 space-y-0.5">
-                        <div className="font-bold flex items-center justify-between">
-                          <span>Pay ₹{p.priceInr.toLocaleString()} → Get ${(p.creditAmountUsd || ((p.priceInr * (p.creditMultiplier || 7)) / 100)).toFixed(2)} USD API Credits</span>
-                          <span className="bg-emerald-200 text-emerald-800 text-[10px] px-1.5 py-0.2 rounded font-mono">
-                            {p.creditMultiplier || 7.0}x
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-emerald-700">Strictly USD-denominated credit balance</p>
-                      </div>
-                    )}
-
-                    {p.planType === 'token' && (
-                      <div className="p-2 rounded bg-blue-50 border border-blue-200 text-xs font-mono text-blue-900 space-y-0.5">
-                        <div className="font-bold">
-                          {p.tokenDisplay || `${(Number(p.tokenAllowance) / 1000000).toFixed(0)}M Consumable Tokens`}
-                        </div>
-                        <p className="text-[10px] text-blue-700">Non-expiring high-capacity token pack</p>
-                      </div>
-                    )}
-
-                    {p.planType === 'window' && (
-                      <div className="p-2.5 rounded bg-subtle/70 text-xs font-mono space-y-1 text-muted">
-                        <div>Quota: <strong>{p.tokenDisplay || `${Number(p.tokenAllowance) / 1000000}M / ${p.windowHours}h`}</strong></div>
-                        <div>Rate Limit: <strong>{p.rateLimitRpm} RPM</strong></div>
-                      </div>
-                    )}
-
-                    {/* Wholesale Cost & Margin Row */}
-                    <div className="p-2.5 rounded bg-amber-50/80 border border-amber-200 text-xs font-mono space-y-1 text-amber-950">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-amber-800 uppercase font-bold">Wholesale Cost:</span>
-                        <span className="font-bold">₹{(p.supplierCostInr || 0).toLocaleString()}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-amber-800 uppercase font-bold">Gross Margin:</span>
-                        <span className={`font-bold ${margin != null && margin >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                          ₹{(margin || 0).toLocaleString()} ({marginPct != null ? `${marginPct}%` : 'N/A'})
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => handleTogglePlan(p.id)}
-                      className={`p-2 rounded-control border text-xs font-mono font-bold flex items-center gap-1.5 transition-colors ${
-                        p.enabled
-                          ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
-                          : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                      }`}
-                      title={p.enabled ? 'Disable Plan' : 'Enable Plan'}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      <span>{p.enabled ? 'DISABLE' : 'ENABLE'}</span>
-                    </button>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleDuplicatePlan(p)}
-                        className="p-2 rounded-control border border-border text-muted hover:text-fg hover:bg-subtle text-xs"
-                        title="Duplicate Plan"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        onClick={() => handleOpenEditPlanModal(p)}
-                        className="p-2 rounded-control border border-border text-fg hover:bg-subtle text-xs font-mono font-bold flex items-center gap-1"
-                        title="Edit Plan"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>EDIT</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleDeletePlan(p.id, p.name)}
-                        className="p-2 rounded-control border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs"
-                        title="Delete / Archive Plan"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicatePlan(p)}
+                              className="p-1.5 rounded-lg border border-zinc-200 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-50 cursor-pointer"
+                              title="Duplicate Plan"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditPlanModal(p)}
+                              className="px-2.5 py-1.5 rounded-lg border border-zinc-200 text-zinc-800 hover:bg-zinc-50 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                              title="Edit Full Plan Details"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlan(p.id, p.name)}
+                              className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Delete Plan"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

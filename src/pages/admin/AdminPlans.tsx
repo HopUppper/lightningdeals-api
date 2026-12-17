@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Zap,
   Tag,
@@ -29,8 +30,12 @@ import {
 import { adminFetch } from '../../utils/api';
 
 export const AdminPlans: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'plans' | 'coupons' | 'subscriptions' | 'trials' | 'supplier-rates'>('plans');
   const [loading, setLoading] = useState(true);
+  const [quickPricePlanId, setQuickPricePlanId] = useState<string | null>(null);
+  const [quickPriceValue, setQuickPriceValue] = useState<string>('');
+  const [savingQuickPrice, setSavingQuickPrice] = useState(false);
   const [trialsDisabled, setTrialsDisabled] = useState(false);
   const [togglingTrials, setTogglingTrials] = useState(false);
 
@@ -170,6 +175,16 @@ export const AdminPlans: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [planFilter, statusFilter]);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setActiveTab('plans');
+      handleOpenNewPlanModal();
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams]);
 
   // Plan Handlers
   const handleOpenNewPlanModal = () => {
@@ -317,6 +332,76 @@ export const AdminPlans: React.FC = () => {
       alert(err.message || 'Network error');
     } finally {
       setSavingPlan(false);
+    }
+  };
+
+  const handleDuplicatePlan = (plan: any) => {
+    setSelectedPlanForEdit(null);
+    setPlanForm({
+      name: `${plan.name}_copy`,
+      displayName: `${plan.displayName} (Copy)`,
+      planCategory: plan.planCategory || 'claude_max_rolling',
+      planType: plan.planType || 'window',
+      tokenAllowance: Number(plan.tokenAllowance),
+      tokenDisplay: plan.tokenDisplay || '',
+      windowHours: plan.windowHours,
+      validityDays: plan.validityDays,
+      rateLimitRpm: plan.rateLimitRpm || 100,
+      priceInr: plan.priceInr,
+      originalPriceInr: plan.originalPriceInr || '',
+      annualPriceInr: plan.annualPriceInr !== null && plan.annualPriceInr !== undefined ? plan.annualPriceInr : '',
+      annualOriginalPriceInr: plan.annualOriginalPriceInr !== null && plan.annualOriginalPriceInr !== undefined ? plan.annualOriginalPriceInr : '',
+      annualValidityDays: plan.annualValidityDays || 365,
+      tagline: plan.tagline || '',
+      badge: plan.badge || '',
+      features: plan.features && plan.features.length > 0 ? plan.features : ['30-Day Fixed Validity'],
+      featured: false,
+      enabled: true,
+      sortOrder: plans.length + 1,
+      creditMultiplier: plan.creditMultiplier ? Number(plan.creditMultiplier) : 7.0,
+      creditAmountInr: plan.creditAmountInr ? Number(plan.creditAmountInr) : 0,
+      creditAmountUsd: plan.creditAmountUsd != null ? Number(plan.creditAmountUsd) : 0,
+      creditBalanceDenomination: plan.creditBalanceDenomination || 'INR',
+      supplierCostInr: plan.supplierCostInr != null ? Number(plan.supplierCostInr) : 0,
+      supplierCostUsd: plan.supplierCostUsd || '',
+      supplierAllocation: plan.supplierAllocation || '',
+      minGrossMarginPct: plan.minGrossMarginPct ? Number(plan.minGrossMarginPct) : 20,
+      providerScope: plan.providerScope || 'all',
+    });
+    setIsPlanModalOpen(true);
+  };
+
+  const handleSaveQuickPrice = async (plan: any) => {
+    const nextPrice = Number(quickPriceValue);
+    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+      alert('Enter a valid positive INR price');
+      return;
+    }
+    setSavingQuickPrice(true);
+    try {
+      const res = await adminFetch(`/api/admin/plans-catalog/${plan.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...plan,
+          tokenAllowance: Number(plan.tokenAllowance),
+          priceInr: nextPrice,
+          features: Array.isArray(plan.features) ? plan.features : [],
+        }),
+      });
+      if (res.ok) {
+        setQuickPricePlanId(null);
+        await loadData();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('lightning_plans_updated'));
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error?.message || 'Failed to update price');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Network error');
+    } finally {
+      setSavingQuickPrice(false);
     }
   };
 
@@ -825,14 +910,62 @@ export const AdminPlans: React.FC = () => {
                     </p>
 
                     {/* Customer Pricing */}
-                    <div className="pt-2 border-t border-border flex items-baseline gap-2 font-mono">
-                      <span className="text-2xl font-extrabold text-fg">₹{p.priceInr.toLocaleString()}</span>
-                      {p.planType === 'window' && p.originalPriceInr && (
-                        <span className="text-xs text-muted line-through">₹{p.originalPriceInr.toLocaleString()}</span>
+                    <div className="pt-2 border-t border-border flex items-center justify-between gap-2 font-mono">
+                      {quickPricePlanId === p.id ? (
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span className="text-sm font-bold text-muted">₹</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={quickPriceValue}
+                            onChange={(e) => setQuickPriceValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSaveQuickPrice(p);
+                              if (e.key === 'Escape') setQuickPricePlanId(null);
+                            }}
+                            autoFocus
+                            className="w-28 px-2 py-1 text-sm font-bold border border-[#6D28D9] rounded bg-white text-fg focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingQuickPrice}
+                            onClick={() => handleSaveQuickPrice(p)}
+                            className="px-2 py-1 rounded bg-[#6D28D9] text-white text-[11px] font-semibold hover:bg-[#5B21B6] disabled:opacity-50"
+                          >
+                            {savingQuickPrice ? '...' : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQuickPricePlanId(null)}
+                            className="px-2 py-1 rounded border border-border text-[11px] text-muted hover:text-fg"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-2xl font-extrabold text-fg">₹{p.priceInr.toLocaleString()}</span>
+                            {p.planType === 'window' && p.originalPriceInr && (
+                              <span className="text-xs text-muted line-through">₹{p.originalPriceInr.toLocaleString()}</span>
+                            )}
+                            <span className="text-xs text-muted">
+                              {p.planType === 'token' ? '(One-time)' : `/ ${p.validityDays}d`}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuickPricePlanId(p.id);
+                              setQuickPriceValue(String(p.priceInr));
+                            }}
+                            className="px-2 py-1 rounded border border-border text-[11px] font-mono font-semibold text-muted hover:text-fg hover:border-[#6D28D9] transition-colors"
+                            title="Quick edit price"
+                          >
+                            Quick ₹
+                          </button>
+                        </>
                       )}
-                      <span className="text-xs text-muted">
-                        {p.planType === 'token' ? '(One-time)' : `/ ${p.validityDays}d`}
-                      </span>
                     </div>
 
                     {/* Category-Specific Highlight */}
@@ -895,6 +1028,14 @@ export const AdminPlans: React.FC = () => {
                     </button>
 
                     <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleDuplicatePlan(p)}
+                        className="p-2 rounded-control border border-border text-muted hover:text-fg hover:bg-subtle text-xs"
+                        title="Duplicate Plan"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+
                       <button
                         onClick={() => handleOpenEditPlanModal(p)}
                         className="p-2 rounded-control border border-border text-fg hover:bg-subtle text-xs font-mono font-bold flex items-center gap-1"

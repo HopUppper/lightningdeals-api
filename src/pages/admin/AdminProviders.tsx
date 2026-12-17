@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Server,
   Plus,
@@ -73,6 +74,7 @@ interface VendorProviderItem {
 }
 
 export const AdminProviders: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [providers, setProviders] = useState<VendorProviderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -325,6 +327,15 @@ export const AdminProviders: React.FC = () => {
     setFormError(null);
     setShowModal(true);
   };
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      openCreateModal();
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams]);
 
   const applyPreset = (preset: 'opus_max' | 'anthropic_direct' | 'openai_compat' | 'scalemax' | 'lotusai') => {
     if (preset === 'opus_max') {
@@ -613,30 +624,30 @@ export const AdminProviders: React.FC = () => {
   const getStatusBadge = (status: string, hasKey = true, availableTokensVal?: string | number) => {
     const s = (status || '').toUpperCase();
     if (s === 'CONNECTED' || s === 'HEALTHY' || s === 'OPERATIONAL' || s === 'ACTIVE') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/30">● CONNECTED</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">CONNECTED</span>;
     }
     if (s === 'AUTHENTICATION_FAILED' || s === 'INVALID_CREDENTIAL' || s === 'INVALID_KEY') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-600 border border-red-500/30">❌ AUTH_FAILED</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">AUTH FAILED</span>;
     }
     if (s === 'UNREACHABLE' || s === 'UNAVAILABLE' || s === 'SSRF_BLOCKED') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/30">⚠️ UNREACHABLE</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">UNREACHABLE</span>;
     }
     if (s === 'INVALID_RESPONSE' || s === 'PROVIDER_ERROR') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-600 border border-rose-500/30">⚠️ ERROR</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">ERROR</span>;
     }
     if (s === 'DISABLED' || s === 'NOT_CONFIGURED') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-muted/30 text-muted border border-border">⚪ DISABLED</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-subtle text-muted border border-border">DISABLED</span>;
     }
     if (s === 'WARNING') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/30">⚠️ WARNING</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">WARNING</span>;
     }
     if (s === 'DEPLETED') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-600 border border-red-500/30">⛔ DEPLETED</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">DEPLETED</span>;
     }
     if (s === 'CRITICAL') {
-      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-600 border border-red-500/30 animate-pulse">🚨 CRITICAL</span>;
+      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">CRITICAL</span>;
     }
-    return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-muted/30 text-muted border border-border">{s}</span>;
+    return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-subtle text-muted border border-border">{s}</span>;
   };
 
   const primaryProvider =
@@ -682,10 +693,10 @@ export const AdminProviders: React.FC = () => {
           </button>
           <button
             onClick={openCreateModal}
-            className="ui-button-primary text-xs py-1.5 px-3.5 gap-1.5 font-medium bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#6D28D9] hover:bg-[#5B21B6] text-white transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Provider</span>
+            <span>Add Supplier</span>
           </button>
         </div>
       </div>

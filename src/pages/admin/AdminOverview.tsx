@@ -123,17 +123,22 @@ export const AdminOverview: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-          <Link to="/deez/fulfillment" className="ui-button-primary text-xs py-2 px-3 gap-1.5 font-mono font-bold">
+          <Link to="/deez/plans?action=new" className="ui-button-primary text-xs py-2 px-3 gap-1.5 font-mono font-bold">
+            <span>+ New Plan</span>
+          </Link>
+          <Link to="/deez/pricing" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
+            <span>Edit Prices</span>
+          </Link>
+          <Link to="/deez/providers?action=new" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
+            <span>+ Add Supplier</span>
+          </Link>
+          <Link to="/deez/fulfillment" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Fulfillment Queue</span>
           </Link>
-          <Link to="/deez/subscriptions" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
+          <Link to="/deez/orders" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
             <Layers className="w-3.5 h-3.5" />
-            <span>Subscriptions</span>
-          </Link>
-          <Link to="/deez/plans" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
-            <Zap className="w-3.5 h-3.5" />
-            <span>Plans</span>
+            <span>Orders</span>
           </Link>
           <Link to="/deez/keys" className="ui-button-secondary text-xs py-2 px-3 gap-1.5 font-mono font-semibold">
             <span>+ Create Key</span>

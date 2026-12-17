@@ -845,3 +845,42 @@ pre::-webkit-scrollbar-thumb:hover {
 .admin-shell table tbody tr:hover {
   background-color: #faf9f7;
 }
+
+/* ============================================================================
+   CUSTOMER DASHBOARD EDITORIAL UNIFICATION (MATCHES HOMEPAGE)
+   ============================================================================ */
+.dashboard-shell {
+  font-family: var(--font-sans);
+}
+
+.dashboard-shell h1,
+.dashboard-shell h2,
+.dashboard-shell h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.dashboard-shell .technical-panel,
+.dashboard-shell .editorial-card {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+.dashboard-shell .ui-button-primary,
+.dashboard-shell .ui-button-secondary,
+.dashboard-shell .ui-button-brand {
+  font-family: var(--font-sans);
+  border-radius: 10px;
+}
+
+.dashboard-shell table th {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: #71717a;
+}
+
+.dashboard-shell table tbody tr:hover {
+  background-color: #faf9f7;
+}

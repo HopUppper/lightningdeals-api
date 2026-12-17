@@ -149,13 +149,17 @@ export const UserUsage: React.FC = () => {
   }
 
   const isCreditPlan = stats?.billingType === 'credit' || Boolean(stats?.hasCreditKey);
-  const isTokenPlan = stats?.billingType === 'token';
-  const isWindowPlan = !isCreditPlan && !isTokenPlan;
+  const keyUsages: any[] = Array.isArray(stats?.keyUsages) ? stats.keyUsages : [];
 
-  const purchased = Number(stats?.totalPurchased || 0);
-  const used = Number(stats?.totalUsed || 0);
-  const remaining = Number(stats?.totalRemaining || Math.max(0, purchased - used));
-  const usagePct = purchased > 0 ? Math.min(100, Math.round((used / purchased) * 100)) : 0;
+  const formatCountdownFrom = (resetIso?: string | null) => {
+    if (!resetIso) return timeLeft;
+    const diff = new Date(resetIso).getTime() - Date.now();
+    if (Number.isNaN(diff) || diff <= 0) return '00:00:00';
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   const recentRequests: any[] = stats?.recentRequests || [];
   const creditLedgers: any[] = stats?.creditLedgerEntries || [];
@@ -174,176 +178,214 @@ export const UserUsage: React.FC = () => {
   const paginatedRequests = recentRequests.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-6 font-sans pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#ede8e1]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-violet-800 bg-violet-100 px-2.5 py-0.5 rounded-full border border-violet-200">
-              AUDIT TELEMETRY
-            </span>
-            <span className="text-xs text-[#64607d]">EDGE REGION: ASIA-PACIFIC</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#1e1b2e] tracking-tight flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-blue-100 text-blue-700">
-              <Activity className="w-5 h-5" />
-            </div>
-            <span>Usage & Audit Ledger</span>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B] tracking-tight">
+            Usage &amp; Quota
           </h1>
-          <p className="text-xs text-[#64607d] mt-1">
-            Real-time API gateway request history, completion tokens, and immutable balance accounting.
+          <p className="text-sm text-zinc-500 mt-1">
+            Live usage metrics tailored to your active key type, plus recent request logs.
           </p>
         </div>
 
-        <button 
+        <button
           type="button"
           onClick={() => {
             loadStats();
             if (activeTab === 'transactions') loadTransactions();
-          }} 
-          className="ui-button-secondary text-xs px-4 py-2 font-bold gap-2 shrink-0 self-start sm:self-auto cursor-pointer"
+          }}
+          className="ui-button-secondary text-xs px-4 gap-2 shrink-0 self-start sm:self-auto cursor-pointer"
         >
-          <RefreshCw className="w-3.5 h-3.5 text-violet-600" />
-          <span>Sync Ledger</span>
+          <RefreshCw className="w-3.5 h-3.5 text-[#6D28D9]" />
+          <span>Refresh</span>
         </button>
       </div>
 
-      {/* Primary Balance / Allowance Card */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border border-[#ede8e1] space-y-6 shadow-playful">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#ede8e1] pb-4">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#1e1b2e]">
-            {isTokenPlan ? <Layers className="w-4 h-4 text-violet-600 fill-current" /> : <Zap className="w-4 h-4 text-violet-600 fill-current" />}
-            <span>
-              {isCreditPlan
-                ? 'Pay-As-You-Go Credit Metrics'
-                : isTokenPlan
-                ? 'Prepaid Token Pack Pool Metrics'
-                : 'Active 5-Hour Window Metrics'}
-            </span>
-          </div>
-          {isWindowPlan ? (
-            <div className="inline-flex items-center gap-2 text-xs bg-violet-50 text-violet-800 px-3 py-1 rounded-full border border-violet-200 self-start sm:self-auto font-semibold">
-              <Clock className="w-3.5 h-3.5 text-violet-600 animate-pulse" />
-              <span>Next Window Reset:</span>
-              <span className="font-bold font-mono text-[#1e1b2e]">{timeLeft}</span>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 text-xs bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full border border-emerald-200 self-start sm:self-auto font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Non-Expiring Quota Balance</span>
-            </div>
-          )}
+      {/* Per-Key Type-Isolated Usage Cards */}
+      {keyUsages.length === 0 ? (
+        <div className="bg-white p-8 rounded-2xl border border-zinc-200 text-center space-y-2">
+          <p className="font-display text-lg font-bold text-zinc-950">No active API keys yet</p>
+          <p className="text-xs text-zinc-500">Purchase a plan to activate your key and view live usage here.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {keyUsages.map((ku: any) => {
+            const isWindow = ku.billingType === 'window';
+            const isCredit = ku.billingType === 'credit';
+            const isToken = ku.billingType === 'token';
+
+            const wLimit = Number(ku.windowAllowance || 0);
+            const wUsed = Number(ku.windowTokensUsed || 0);
+            const wRemaining = Number(ku.windowTokensRemaining ?? Math.max(0, wLimit - wUsed));
+            const wPct = wLimit > 0 ? Math.min(100, Math.round((wUsed / wLimit) * 100)) : 0;
+
+            const tLimit = Number(ku.purchasedTokens || 0);
+            const tUsed = Number(ku.tokensUsed || 0);
+            const tRemaining = Number(ku.tokensRemaining ?? Math.max(0, tLimit - tUsed));
+            const tPct = tLimit > 0 ? Math.min(100, Math.round((tUsed / tLimit) * 100)) : 0;
+
+            const cGranted = Number(ku.totalCreditsGrantedUsd || 0);
+            const cUsed = Number(ku.totalCreditsUsedUsd || 0);
+            const cPending = Number(ku.creditBalanceUsd || 0);
+            const cPct = cGranted > 0 ? Math.min(100, Math.round((cUsed / cGranted) * 100)) : 0;
+
+            return (
+              <div key={ku.id} className="bg-white p-6 rounded-2xl border border-zinc-200 shadow-[0_1px_2px_rgba(24,24,27,0.04)] space-y-5">
+                {/* Key Card Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="font-display text-lg font-bold text-zinc-950">
+                        {ku.plan || ku.name}
+                      </h2>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          isCredit
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : isToken
+                            ? 'bg-violet-50 text-[#6D28D9] border-violet-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {isCredit ? 'API Credit Plan' : isToken ? 'Token Pack' : '5-Hour Rolling Window'}
+                      </span>
+                    </div>
+                    <p className="text-xs font-mono text-zinc-500">{ku.displayKey}</p>
+                  </div>
+
+                  {isWindow && (
+                    <div className="inline-flex items-center gap-2 text-xs bg-violet-50 text-[#6D28D9] px-3 py-1.5 rounded-full border border-violet-200 self-start sm:self-auto font-semibold tabular-nums">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Next Reset:</span>
+                      <span className="font-mono font-bold text-zinc-950">{formatCountdownFrom(ku.nextResetTime)}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Strict Key-Type-Specific Metrics */}
+                {isWindow && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Consumed This Window</span>
+                      <p className="font-display text-2xl font-extrabold text-amber-600 tabular-nums">
+                        {formatTokens(wUsed)}
+                      </p>
+                      <div className="w-full bg-zinc-200 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-amber-500 h-full transition-all" style={{ width: `${wPct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Remaining This Window</span>
+                      <p className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums">
+                        {formatTokens(wRemaining)}
+                      </p>
+                      <p className="text-xs text-zinc-500">Resets every 5 hours</p>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">5-Hour Window Limit</span>
+                      <p className="font-display text-2xl font-extrabold text-zinc-950 tabular-nums">
+                        {formatTokens(wLimit)}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {ku.expiresAt ? `Plan valid until ${new Date(ku.expiresAt).toLocaleDateString()}` : 'Active rolling plan'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {isCredit && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Credits Pending</span>
+                      <p className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums">
+                        ${cPending.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-zinc-500">Available credit balance</p>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Credits Consumed</span>
+                      <p className="font-display text-2xl font-extrabold text-amber-600 tabular-nums">
+                        ${cUsed.toFixed(2)}
+                      </p>
+                      <div className="w-full bg-zinc-200 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-amber-500 h-full transition-all" style={{ width: `${cPct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Total Credits Granted</span>
+                      <p className="font-display text-2xl font-extrabold text-zinc-950 tabular-nums">
+                        ${cGranted.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-zinc-500">Usage-based deduction</p>
+                    </div>
+                  </div>
+                )}
+
+                {isToken && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Tokens Consumed</span>
+                      <p className="font-display text-2xl font-extrabold text-amber-600 tabular-nums">
+                        {formatTokens(tUsed)}
+                      </p>
+                      <div className="w-full bg-zinc-200 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-amber-500 h-full transition-all" style={{ width: `${tPct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Tokens Remaining</span>
+                      <p className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums">
+                        {formatTokens(tRemaining)}
+                      </p>
+                      <p className="text-xs text-zinc-500">Fixed consumable pack</p>
+                    </div>
+
+                    <div className="bg-[#FAF9F7] border border-zinc-200/80 p-4 rounded-xl space-y-1">
+                      <span className="text-xs font-medium text-zinc-500">Pack Size</span>
+                      <p className="font-display text-2xl font-extrabold text-zinc-950 tabular-nums">
+                        {formatTokens(tLimit)}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {ku.expiresAt ? `Valid until ${new Date(ku.expiresAt).toLocaleDateString()}` : 'Non-rolling quota'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Compact Telemetry Summary Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-200">
+          <span className="text-zinc-500 font-medium">Active Keys</span>
+          <span className="font-bold text-zinc-950 tabular-nums">{stats.activeKeysCount ?? 0}</span>
         </div>
 
-        {/* Metric Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {isCreditPlan ? (
-            <>
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Credits Granted</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#1e1b2e]">
-                  ${((Number(stats.creditBalanceUsd) || 0) + (Number(stats.totalCreditsUsedUsd) || 0)).toFixed(2)}
-                </p>
-                <p className="text-[11px] text-[#64607d]">Total purchased credits</p>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Usage Charges</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-amber-600">
-                  ${(Number(stats.totalCreditsUsedUsd) || 0).toFixed(2)}
-                </p>
-                <p className="text-[11px] text-[#64607d]">Deducted across models</p>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Available Balance</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
-                  ${(Number(stats.creditBalanceUsd) || 0).toFixed(2)}
-                </p>
-                <p className="text-[11px] text-emerald-700 font-medium">Ready to spend</p>
-              </div>
-            </>
-          ) : isTokenPlan ? (
-            <>
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Pack Capacity</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#1e1b2e]">{formatTokens(purchased)}</p>
-                <p className="text-[11px] text-[#64607d]">Prepaid token pool</p>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Tokens Consumed</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-amber-600">{formatTokens(used)}</p>
-                <p className="text-[11px] text-[#64607d]">Completed queries</p>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Tokens Remaining</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{formatTokens(remaining)}</p>
-                <p className="text-[11px] text-emerald-700 font-medium">Available now</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Window Allowance</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#1e1b2e]">{formatTokens(purchased)}</p>
-                <p className="text-[11px] text-[#64607d]">Tokens allotted per cycle</p>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Spent in Cycle</span>
-                  <span className="text-xs text-amber-600 font-bold">{usagePct}%</span>
-                </div>
-                <p className="text-2xl sm:text-3xl font-extrabold text-amber-600">{formatTokens(used)}</p>
-                <div className="w-full bg-[#ede8e1] h-1.5 rounded-full overflow-hidden mt-1">
-                  <div 
-                    className="bg-amber-500 h-full transition-all duration-300" 
-                    style={{ width: `${usagePct}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="bg-[#faf8f5] border border-[#ede8e1] p-4.5 rounded-2xl space-y-1">
-                <span className="text-xs font-bold text-[#64607d] uppercase tracking-wider">Available Capacity</span>
-                <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{formatTokens(remaining)}</p>
-                <p className="text-[11px] text-[#64607d]">Restores to full at next reset</p>
-              </div>
-            </>
-          )}
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-200">
+          <span className="text-zinc-500 font-medium">Success Rate</span>
+          <span className="font-bold text-zinc-950 tabular-nums">{successRate}</span>
         </div>
 
-        {/* Sub-telemetry strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-[#ede8e1] text-xs">
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-[#faf8f5] border border-[#ede8e1]">
-            <span className="text-[#64607d] text-xs font-semibold">Active Keys</span>
-            <span className="font-extrabold text-[#1e1b2e]">{stats.activeKeysCount ?? 0}</span>
-          </div>
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-200">
+          <span className="text-zinc-500 font-medium">Avg Latency</span>
+          <span className="font-bold text-emerald-700 tabular-nums">
+            {stats.avgLatencyMs ? (stats.avgLatencyMs >= 1000 ? `${(stats.avgLatencyMs / 1000).toFixed(2)}s` : `${stats.avgLatencyMs}ms`) : avgLatency}
+          </span>
+        </div>
 
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-[#faf8f5] border border-[#ede8e1]">
-            <span className="text-[#64607d] text-xs font-semibold">Success Rate</span>
-            <span className="font-extrabold text-[#1e1b2e] font-mono">{successRate}</span>
-          </div>
-
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-[#faf8f5] border border-[#ede8e1]">
-            <span className="text-[#64607d] text-xs font-semibold">Avg Latency</span>
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-emerald-700 font-mono">
-                {stats.avgLatencyMs ? (stats.avgLatencyMs >= 1000 ? `${(stats.avgLatencyMs / 1000).toFixed(2)}s` : `${stats.avgLatencyMs}ms`) : avgLatency}
-              </span>
-              <span className="text-[9.5px] px-1.5 py-0.2 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                &lt;10s SLA
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-[#faf8f5] border border-[#ede8e1]">
-            <span className="text-[#64607d] text-xs font-semibold">Prompt Cache</span>
-            <span className="font-extrabold text-cyan-700 font-mono">
-              {formatTokens(stats.totalCachedTokens || 0)}
-            </span>
-          </div>
+        <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-zinc-200">
+          <span className="text-zinc-500 font-medium">Cached Tokens</span>
+          <span className="font-bold text-zinc-950 tabular-nums">{formatTokens(stats.totalCachedTokens || 0)}</span>
         </div>
       </div>
 
@@ -430,7 +472,11 @@ export const UserUsage: React.FC = () => {
                       <th className="py-3 px-3.5 whitespace-nowrap text-right">Cache</th>
                       <th className="py-3 px-3.5 whitespace-nowrap text-right">Total Tokens</th>
                       {isCreditPlan && (
-                        <th className="py-3 px-3.5 whitespace-nowrap text-right">Credits Deducted</th>
+                        <>
+                          <th className="py-3 px-3.5 whitespace-nowrap text-right">Input Credits</th>
+                          <th className="py-3 px-3.5 whitespace-nowrap text-right">Output Credits</th>
+                          <th className="py-3 px-3.5 whitespace-nowrap text-right">Total Credits</th>
+                        </>
                       )}
                       <th className="py-3 px-3.5 whitespace-nowrap text-center">Source</th>
                     </tr>
@@ -537,9 +583,17 @@ export const UserUsage: React.FC = () => {
                             )}
                           </td>
                           {isCreditPlan && (
-                            <td className="py-3 px-3.5 text-right font-bold text-emerald-700 font-mono whitespace-nowrap">
-                              ${Number(req.costDeductedUsd || req.costUsd || req.customerCostUsd || 0).toFixed(4)} USD
-                            </td>
+                            <>
+                              <td className="py-3 px-3.5 text-right text-[#64607d] font-mono whitespace-nowrap">
+                                ${Number(req.inputCreditsUsedUsd || 0).toFixed(4)}
+                              </td>
+                              <td className="py-3 px-3.5 text-right text-[#64607d] font-mono whitespace-nowrap">
+                                ${Number(req.outputCreditsUsedUsd || 0).toFixed(4)}
+                              </td>
+                              <td className="py-3 px-3.5 text-right font-bold text-emerald-700 font-mono whitespace-nowrap">
+                                ${Number(req.costDeductedUsd || req.costUsd || req.customerCostUsd || 0).toFixed(4)}
+                              </td>
+                            </>
                           )}
                           <td className="py-3 px-3.5 text-center whitespace-nowrap">
                             <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-sans font-bold ${
@@ -547,7 +601,7 @@ export const UserUsage: React.FC = () => {
                                 ? 'bg-amber-100 text-amber-800 border border-amber-200'
                                 : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                             }`}>
-                              {isEstimated ? 'Local Calculated' : 'Provider Reported'}
+                              {isEstimated ? 'Estimated' : 'Live Metered'}
                             </span>
                           </td>
                         </tr>

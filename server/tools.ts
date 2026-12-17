@@ -347,8 +347,8 @@ export async function handleCheckKeyStatus(req: Request, res: Response) {
     creditBalanceUsd: isCredit ? Number((keyRecord as any).creditBalanceUsd || 0) : undefined,
     totalCreditsUsedUsd: isCredit ? Number((keyRecord as any).totalCreditsUsedUsd || 0) : undefined,
     totalCreditsGrantedUsd: isCredit ? Number((keyRecord as any).creditBalanceUsd || 0) + Number((keyRecord as any).totalCreditsUsedUsd || 0) : undefined,
-    purchasedTokens: purchasedTokensStr,
-    tokensUsed: tokensUsedStr,
+    purchasedTokens: isCredit ? undefined : purchasedTokensStr,
+    tokensUsed: isCredit ? undefined : tokensUsedStr,
     tokensRemaining: isCredit ? undefined : tokensRemainingStr,
     rateLimitRpm: keyRecord.rateLimitRpm,
     expiresAt: keyRecord.expiresAt,
@@ -369,11 +369,11 @@ export async function handleCheckKeyStatus(req: Request, res: Response) {
       ownedBy: m.provider,
     })),
     createdAt: keyRecord.createdAt,
-    firstUsedAt: windowMetrics?.effectiveFirstUse || keyRecord.firstUsedAt,
+    firstUsedAt: isWindow ? (windowMetrics?.effectiveFirstUse || keyRecord.firstUsedAt) : keyRecord.firstUsedAt,
     lastUsedAt: keyRecord.lastUsedAt,
-    windowActive: isWindow ? Boolean(windowMetrics?.windowActive) : false,
-    nextResetAt: isWindow ? windowMetrics?.nextResetAt : null,
-    windowResetSeconds: isWindow ? windowMetrics?.windowResetSeconds : null,
+    windowActive: isWindow ? Boolean(windowMetrics?.windowActive) : undefined,
+    nextResetAt: isWindow ? windowMetrics?.nextResetAt : undefined,
+    windowResetSeconds: isWindow ? windowMetrics?.windowResetSeconds : undefined,
     consumptionPercent,
     keyFailureResolution: computeKeyResolution({
       status: keyRecord.status,
@@ -393,15 +393,37 @@ export async function handleCheckKeyStatus(req: Request, res: Response) {
         model: r.model,
         billingPlanType: billingType,
       }) : null;
+      const inTok = r.inputTokens ?? 0;
+      const outTok = r.outputTokens ?? 0;
+      const totalCost = r.costDeductedUsd ? Number(r.costDeductedUsd) : 0;
+      let inputCreditsUsedUsd = 0;
+      let outputCreditsUsedUsd = 0;
+      if (isCredit && totalCost > 0) {
+        const mRec = allDbModels.find((m) => m.modelId === r.model || canonicalizeModelId(m.modelId) === canonicalizeModelId(r.model));
+        const inRate = mRec?.inputPrice ?? 3.0;
+        const outRate = mRec?.outputPrice ?? 15.0;
+        const rawIn = (inTok / 1_000_000) * inRate;
+        const rawOut = (outTok / 1_000_000) * outRate;
+        const rawSum = rawIn + rawOut;
+        if (rawSum > 0) {
+          inputCreditsUsedUsd = Number(((totalCost * rawIn) / rawSum).toFixed(6));
+          outputCreditsUsedUsd = Number((totalCost - inputCreditsUsedUsd).toFixed(6));
+        } else if (inTok + outTok > 0) {
+          inputCreditsUsedUsd = Number(((totalCost * inTok) / (inTok + outTok)).toFixed(6));
+          outputCreditsUsedUsd = Number((totalCost - inputCreditsUsedUsd).toFixed(6));
+        }
+      }
       return {
         ...r,
-        inputTokens: r.inputTokens ?? 0,
-        outputTokens: r.outputTokens ?? 0,
+        inputTokens: inTok,
+        outputTokens: outTok,
         cachedTokens: r.cachedTokens ?? 0,
         reasoningTokens: r.reasoningTokens ?? 0,
         totalTokens: r.totalTokens ?? 0,
         latencyMs: r.latencyMs ?? 0,
-        costDeductedUsd: r.costDeductedUsd ? Number(r.costDeductedUsd) : 0,
+        costDeductedUsd: totalCost,
+        inputCreditsUsedUsd: isCredit ? inputCreditsUsedUsd : undefined,
+        outputCreditsUsedUsd: isCredit ? outputCreditsUsedUsd : undefined,
         formattedLatency: (r.latencyMs || 0) >= 1000
           ? `${((r.latencyMs || 0) / 1000).toFixed(2)}s`
           : `${r.latencyMs || 0}ms`,

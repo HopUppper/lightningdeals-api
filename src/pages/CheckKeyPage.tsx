@@ -502,16 +502,16 @@ export const CheckKeyPage: React.FC = () => {
 
                     <div className="pt-3 border-t border-[#e7e5e4] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
                       <div>
-                        <span className="text-[#78716c] block">Spent So Far:</span>
+                        <span className="text-[#78716c] block">Credits Consumed:</span>
                         <span className="font-bold text-[#1c1917]">${Number(result.totalCreditsUsedUsd || 0).toFixed(4)} USD</span>
                       </div>
                       <div>
-                        <span className="text-[#78716c] block">Purchasing Multiplier:</span>
-                        <span className="font-bold text-amber-700">7x–8.75x Power Multiplier</span>
+                        <span className="text-[#78716c] block">Credits Pending:</span>
+                        <span className="font-bold text-emerald-700">${Number(result.creditBalanceUsd || 0).toFixed(2)} USD</span>
                       </div>
                       <div>
-                        <span className="text-[#78716c] block">Billing Engine:</span>
-                        <span className="font-bold text-violet-700">Atomically Deducted per Request</span>
+                        <span className="text-[#78716c] block">Reset Windows:</span>
+                        <span className="font-bold text-violet-700">None (Usage-Based)</span>
                       </div>
                     </div>
                   </div>
@@ -1056,7 +1056,11 @@ export const CheckKeyPage: React.FC = () => {
                               <th className="py-2.5 px-3 whitespace-nowrap text-right">Cache</th>
                               <th className="py-2.5 px-3 whitespace-nowrap text-right">Total Tokens</th>
                               {isCredit && (
-                                <th className="py-2.5 px-3 whitespace-nowrap text-right">Credits Consumed</th>
+                                <>
+                                  <th className="py-2.5 px-3 whitespace-nowrap text-right">Input Credits</th>
+                                  <th className="py-2.5 px-3 whitespace-nowrap text-right">Output Credits</th>
+                                  <th className="py-2.5 px-3 whitespace-nowrap text-right">Total Credits</th>
+                                </>
                               )}
                             </tr>
                           </thead>
@@ -1161,9 +1165,17 @@ export const CheckKeyPage: React.FC = () => {
                                     )}
                                   </td>
                                   {isCredit && (
-                                    <td className="py-2.5 px-3 font-bold text-emerald-700 text-right font-mono whitespace-nowrap">
-                                      ${Number(req.costDeductedUsd || req.costUsd || req.customerCostUsd || 0).toFixed(4)} USD
-                                    </td>
+                                    <>
+                                      <td className="py-2.5 px-3 text-right text-[#78716c] font-mono whitespace-nowrap">
+                                        ${Number(req.inputCreditsUsedUsd || 0).toFixed(4)}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-right text-[#78716c] font-mono whitespace-nowrap">
+                                        ${Number(req.outputCreditsUsedUsd || 0).toFixed(4)}
+                                      </td>
+                                      <td className="py-2.5 px-3 font-bold text-emerald-700 text-right font-mono whitespace-nowrap">
+                                        ${Number(req.costDeductedUsd || req.costUsd || req.customerCostUsd || 0).toFixed(4)}
+                                      </td>
+                                    </>
                                   )}
                                 </tr>
                               );

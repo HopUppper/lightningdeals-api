@@ -2721,11 +2721,22 @@ router.get('/usage', authenticateJwt, async (req: AuthRequest, res: Response) =>
     // Concurrently fetch key window metrics, recent requests, ledgers, and token telemetry in parallel
     const [keyMetricsResults, recentRequests, ledgerEntries, rawCreditLedgerEntries, userReqAgg] = await Promise.all([
       Promise.all(keys.map(async (k) => {
-        if (k.billingType === 'credit') {
+        const bType = k.billingType === 'credit' ? 'credit' : k.billingType === 'token' ? 'token' : 'window';
+        if (bType === 'credit') {
+          const bal = Number(k.creditBalanceUsd || 0);
+          const used = Number(k.totalCreditsUsedUsd || 0);
           return {
+            id: k.id,
+            name: k.name || k.plan || 'API Credit Key',
+            displayKey: k.displayKey,
+            plan: k.plan,
+            status: k.status,
+            billingType: 'credit' as const,
+            expiresAt: k.expiresAt,
             isCredit: true,
-            creditBalanceUsd: Number(k.creditBalanceUsd || 0),
-            totalCreditsUsedUsd: Number(k.totalCreditsUsedUsd || 0),
+            creditBalanceUsd: bal,
+            totalCreditsUsedUsd: used,
+            totalCreditsGrantedUsd: bal + used,
             purchasedTokens: 0n,
             tokensUsed: 0n,
             remainingAllowance: 0n,
@@ -2735,6 +2746,13 @@ router.get('/usage', authenticateJwt, async (req: AuthRequest, res: Response) =>
         } else {
           const quota = await calculateKeyQuota(k, new Date());
           return {
+            id: k.id,
+            name: k.name || k.plan || (bType === 'token' ? 'Token Pack Key' : '5-Hour Rolling Key'),
+            displayKey: k.displayKey,
+            plan: k.plan,
+            status: k.status,
+            billingType: bType as 'token' | 'window',
+            expiresAt: k.expiresAt,
             isCredit: false,
             creditBalanceUsd: 0,
             totalCreditsUsedUsd: 0,
@@ -2743,6 +2761,8 @@ router.get('/usage', authenticateJwt, async (req: AuthRequest, res: Response) =>
             remainingAllowance: BigInt(quota.availableQuota),
             lifetimeTokensUsed: BigInt(quota.lifetimeTokensUsed),
             previousCycleUsage: BigInt(quota.previousCycleUsage),
+            nextResetTime: bType === 'window' ? (quota as any).nextResetTime || null : null,
+            secondsUntilReset: bType === 'window' ? (quota as any).secondsUntilReset ?? null : null,
           };
         }
       })),
@@ -2843,13 +2863,71 @@ router.get('/usage', authenticateJwt, async (req: AuthRequest, res: Response) =>
       totalRemaining = 0n;
     }
 
+    const modelPricingRows = hasCreditKey
+      ? await prisma.model.findMany({
+          select: { modelId: true, inputPrice: true, outputPrice: true },
+        })
+      : [];
+    const modelPriceMap = new Map(modelPricingRows.map((m) => [m.modelId, m]));
+
     const activeSub = await prisma.subscription.findFirst({
       where: { userId: req.user!.id, status: { in: ['ACTIVE', 'EXPIRING', 'active'] } },
       orderBy: { createdAt: 'desc' },
     });
     const subQuota = activeSub ? await reconcileSubscriptionCycle(activeSub.id, new Date()) : null;
 
+    const keyTypes = Array.from(new Set(keyMetricsResults.map((km) => km.billingType)));
+    const primaryBillingType = keyTypes.length === 1 ? keyTypes[0] : (hasCreditKey ? 'credit' : keyTypes[0] || 'window');
+
+    const keyUsages = keyMetricsResults.map((km) => {
+      if (km.billingType === 'credit') {
+        return {
+          id: km.id,
+          name: km.name,
+          displayKey: km.displayKey,
+          plan: km.plan,
+          status: km.status,
+          billingType: 'credit',
+          expiresAt: km.expiresAt,
+          creditBalanceUsd: Math.round(km.creditBalanceUsd * 100) / 100,
+          totalCreditsUsedUsd: Math.round(km.totalCreditsUsedUsd * 100) / 100,
+          totalCreditsGrantedUsd: Math.round((km.totalCreditsGrantedUsd || 0) * 100) / 100,
+        };
+      }
+      if (km.billingType === 'token') {
+        return {
+          id: km.id,
+          name: km.name,
+          displayKey: km.displayKey,
+          plan: km.plan,
+          status: km.status,
+          billingType: 'token',
+          expiresAt: km.expiresAt,
+          purchasedTokens: km.purchasedTokens.toString(),
+          tokensUsed: km.tokensUsed.toString(),
+          tokensRemaining: km.remainingAllowance.toString(),
+        };
+      }
+      return {
+        id: km.id,
+        name: km.name,
+        displayKey: km.displayKey,
+        plan: km.plan,
+        status: km.status,
+        billingType: 'window',
+        expiresAt: km.expiresAt,
+        windowAllowance: km.purchasedTokens.toString(),
+        windowTokensUsed: km.tokensUsed.toString(),
+        windowTokensRemaining: km.remainingAllowance.toString(),
+        nextResetTime: (km as any).nextResetTime || subQuota?.nextResetTime || null,
+        secondsUntilReset: (km as any).secondsUntilReset ?? subQuota?.secondsUntilReset ?? null,
+      };
+    });
+
     res.json({
+      billingType: primaryBillingType,
+      keyTypes,
+      keyUsages,
       totalPurchased: totalPurchased.toString(),
       totalUsed: totalUsed.toString(),
       currentCycleUsage: totalUsed.toString(),
@@ -2875,19 +2953,42 @@ router.get('/usage', authenticateJwt, async (req: AuthRequest, res: Response) =>
           model: r.model,
           billingPlanType: (r as any).billingPlanType,
         }) : null;
+        const inTok = Number(r.inputTokens ?? 0);
+        const outTok = Number(r.outputTokens ?? 0);
+        const totalCost = (r as any).costDeductedUsd ? Number((r as any).costDeductedUsd) : 0;
+        const isCreditReq = hasCreditKey || (r as any).billingPlanType === 'credit';
+        let inputCreditsUsedUsd = 0;
+        let outputCreditsUsedUsd = 0;
+        if (isCreditReq && totalCost > 0) {
+          const mRec = modelPriceMap.get(r.model);
+          const inRate = mRec?.inputPrice ?? 3.0;
+          const outRate = mRec?.outputPrice ?? 15.0;
+          const rawIn = (inTok / 1_000_000) * inRate;
+          const rawOut = (outTok / 1_000_000) * outRate;
+          const rawSum = rawIn + rawOut;
+          if (rawSum > 0) {
+            inputCreditsUsedUsd = Number(((totalCost * rawIn) / rawSum).toFixed(6));
+            outputCreditsUsedUsd = Number((totalCost - inputCreditsUsedUsd).toFixed(6));
+          } else if (inTok + outTok > 0) {
+            inputCreditsUsedUsd = Number(((totalCost * inTok) / (inTok + outTok)).toFixed(6));
+            outputCreditsUsedUsd = Number((totalCost - inputCreditsUsedUsd).toFixed(6));
+          }
+        }
         return {
           ...r,
           exactFailureReason: r.statusCode >= 400 ? (friendly?.simpleReason || (r as any).errorMessage || (r as any).errorCode || `HTTP ${r.statusCode} Request Failed`) : null,
           friendlyError: friendly,
-          inputTokens: (r.inputTokens ?? 0).toString(),
-          outputTokens: (r.outputTokens ?? 0).toString(),
-          promptTokens: (r.inputTokens ?? 0).toString(),
-          completionTokens: (r.outputTokens ?? 0).toString(),
+          inputTokens: inTok.toString(),
+          outputTokens: outTok.toString(),
+          promptTokens: inTok.toString(),
+          completionTokens: outTok.toString(),
           cachedTokens: (r.cachedTokens ?? 0).toString(),
           reasoningTokens: (r.reasoningTokens ?? 0).toString(),
           totalTokens: (r.totalTokens ?? 0).toString(),
           latencyMs: r.latencyMs ?? 0,
-          costDeductedUsd: (r as any).costDeductedUsd ? Number((r as any).costDeductedUsd) : 0,
+          costDeductedUsd: totalCost,
+          inputCreditsUsedUsd: isCreditReq ? inputCreditsUsedUsd : undefined,
+          outputCreditsUsedUsd: isCreditReq ? outputCreditsUsedUsd : undefined,
           formattedLatency: (r.latencyMs || 0) >= 1000
             ? `${((r.latencyMs || 0) / 1000).toFixed(2)}s`
             : `${r.latencyMs || 0}ms`,

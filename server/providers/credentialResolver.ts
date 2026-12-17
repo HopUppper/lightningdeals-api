@@ -35,10 +35,12 @@ export function isClaudeOrOpenAIModelFamily(model?: string): boolean {
   return (
     m.includes('claude') ||
     m.includes('fable') ||
+    m.includes('codex') ||
     m.startsWith('gpt-') ||
     m.startsWith('text-embedding') ||
     m.startsWith('o1') ||
     m.startsWith('o3') ||
+    m.startsWith('o4') ||
     m.startsWith('dall-e')
   );
 }

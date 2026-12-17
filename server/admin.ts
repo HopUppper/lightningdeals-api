@@ -29,6 +29,7 @@ import { executeModelSync } from './models/modelSyncService';
 import { getAllCircuitBreakers, tripCircuitBreaker, resetCircuitBreaker } from './infrastructure/circuitBreaker';
 import { getInfrastructureHealthOverview, persistHealthSnapshots } from './infrastructure/providerHealth';
 import { getRecentAnomalies, resolveAnomaly } from './infrastructure/anomalyDetector';
+import { ALL_SUPPORTED_MODELS } from '../src/data/modelsData';
 
 const router = Router();
 
@@ -563,20 +564,83 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
         .join(', ');
     };
 
+    const dbModels = await prisma.model.findMany({
+      select: {
+        modelId: true,
+        provider: true,
+        contextWindow: true,
+        supplierCostInput: true,
+        supplierCostOutput: true,
+        inputPrice: true,
+        outputPrice: true,
+      },
+    }).catch(() => []);
+
+    const modelMetaMap = new Map<string, { ownedBy: string | null; contextWindow: number | null; inputPrice: number | null; outputPrice: number | null }>();
+    for (const sm of ALL_SUPPORTED_MODELS) {
+      modelMetaMap.set(sm.modelId.toLowerCase(), {
+        ownedBy: sm.family || null,
+        contextWindow: sm.contextWindow || null,
+        inputPrice: sm.inputPrice ?? null,
+        outputPrice: sm.outputPrice ?? null,
+      });
+    }
+    for (const dm of dbModels) {
+      const key = dm.modelId.toLowerCase();
+      const prev = modelMetaMap.get(key);
+      modelMetaMap.set(key, {
+        ownedBy: dm.provider || prev?.ownedBy || null,
+        contextWindow: dm.contextWindow || prev?.contextWindow || null,
+        inputPrice: (dm.supplierCostInput && dm.supplierCostInput > 0 ? dm.supplierCostInput : null) ?? (dm.inputPrice && dm.inputPrice > 0 ? dm.inputPrice : null) ?? prev?.inputPrice ?? null,
+        outputPrice: (dm.supplierCostOutput && dm.supplierCostOutput > 0 ? dm.supplierCostOutput : null) ?? (dm.outputPrice && dm.outputPrice > 0 ? dm.outputPrice : null) ?? prev?.outputPrice ?? null,
+      });
+    }
+
+    const isChatClaudeOrOpenAI = (id: string) => {
+      const m = id.toLowerCase();
+      if (isLocalModelFamily(m)) return false;
+      if (m.includes('nano-banana') || m.includes('seedance') || m.includes('imagine-video') || m.includes('dall-e') || m.includes('whisper') || m.includes('tts') || m.includes('embedding')) {
+        return false;
+      }
+      return m.includes('claude') || m.includes('fable') || m.includes('codex') || m.startsWith('gpt-') || m.startsWith('o1') || m.startsWith('o3') || m.startsWith('o4');
+    };
+
+    const filterByProviderScope = (ids: string[], scope: string): string[] => {
+      const s = (scope || '').toLowerCase();
+      if (s === 'both' || s === 'claude_openai') {
+        return ids.filter(isChatClaudeOrOpenAI);
+      }
+      if (s === 'anthropic' || s === 'claude') {
+        return ids.filter((id) => /claude|fable/i.test(id));
+      }
+      if (s === 'openai') {
+        return ids.filter((id) => /^(gpt-|o1|o3|o4)|codex/i.test(id));
+      }
+      if (s === 'local') {
+        return ids.filter(isLocalModelFamily);
+      }
+      return ids;
+    };
+
     const extractModelDetails = (mData: any) => {
       if (!mData?.data || !Array.isArray(mData.data)) return { ids: [] as string[], details: [] as any[] };
       const filtered = mData.data.filter(
         (m: any) => m?.id && !/claude-3(?:-5|-7)?-(?:sonnet|opus|haiku)/i.test(String(m.id))
       );
       const ids = filtered.map((m: any) => String(m.id));
-      const details = filtered.map((m: any) => ({
-        id: String(m.id),
-        ownedBy: m.owned_by || m.provider || null,
-        contextWindow: m.context_window ?? m.context_length ?? m.max_context_tokens ?? null,
-        inputPrice: m.pricing?.input ?? m.input_price ?? m.price_input ?? null,
-        outputPrice: m.pricing?.output ?? m.output_price ?? m.price_output ?? null,
-        cachedPrice: m.pricing?.cached_input ?? m.cached_input_price ?? null,
-      }));
+      const details = filtered.map((m: any) => {
+        const idStr = String(m.id);
+        const meta = modelMetaMap.get(idStr.toLowerCase());
+        const rawOwner = m.owned_by && !/^scalemax$/i.test(String(m.owned_by)) ? m.owned_by : null;
+        return {
+          id: idStr,
+          ownedBy: rawOwner || meta?.ownedBy || (/claude|fable/i.test(idStr) ? 'Anthropic' : /^(gpt-|o1|o3|o4)|codex/i.test(idStr) ? 'OpenAI' : m.owned_by || null),
+          contextWindow: m.context_window ?? m.context_length ?? m.max_context_tokens ?? meta?.contextWindow ?? null,
+          inputPrice: m.pricing?.input ?? m.input_price ?? m.price_input ?? meta?.inputPrice ?? null,
+          outputPrice: m.pricing?.output ?? m.output_price ?? m.price_output ?? meta?.outputPrice ?? null,
+          cachedPrice: m.pricing?.cached_input ?? m.cached_input_price ?? null,
+        };
+      });
       return { ids, details };
     };
 
@@ -639,6 +703,13 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
 
           if (usageResp && 'ok' in usageResp && usageResp.ok) {
             const data: any = await usageResp.json();
+            const liveScope = String(data.key?.provider_scope || 'universal').toLowerCase();
+            const scopedIds = filterByProviderScope(modelsList, liveScope);
+            const scopedIdSet = new Set(scopedIds);
+            const scopedDetails = modelDetails.filter((d) => scopedIdSet.has(d.id));
+            modelsList = scopedIds;
+            modelDetails = scopedDetails;
+
             const liveLabel = data.key?.label && !/^scalemax$/i.test(String(data.key.label).trim())
               ? String(data.key.label).trim()
               : null;
@@ -805,6 +876,16 @@ router.post('/providers/scalemax/validate-key', async (req: AuthRequest, res: Re
 
     if (usageResp && 'ok' in usageResp && usageResp.ok) {
       const data: any = await usageResp.json();
+      const scope = String(data.key?.provider_scope || 'universal').toLowerCase();
+      if (scope === 'both' || scope === 'claude_openai') {
+        modelsList = modelsList.filter((id) => isClaudeOrOpenAIModelFamily(id) && !/dall-e|text-embedding/i.test(id));
+      } else if (scope === 'anthropic' || scope === 'claude') {
+        modelsList = modelsList.filter((id) => /claude|fable/i.test(id));
+      } else if (scope === 'openai') {
+        modelsList = modelsList.filter((id) => /^(gpt-|o1|o3|o4)|codex/i.test(id));
+      } else if (scope === 'local') {
+        modelsList = modelsList.filter(isLocalModelFamily);
+      }
       return res.json({
         valid: true,
         latencyMs,

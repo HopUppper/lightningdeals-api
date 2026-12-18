@@ -17,8 +17,13 @@ export class LotusAiAdapter implements ProviderAdapter {
    * Official LotusAI upstream API base URL
    */
   getBaseUrl(provider?: any): string {
-    const raw = provider?.baseUrl || 'https://api.lotusai.pro/v1';
-    return String(raw).replace(/\/+$/, '');
+    let raw = String(provider?.baseUrl || 'https://api.lotusai.pro/v1').trim().replace(/\/+$/, '');
+    if (/^https?:\/\/(www\.)?lotusai\.pro$/i.test(raw)) {
+      raw = 'https://api.lotusai.pro/v1';
+    } else if (/^https?:\/\/api\.lotusai\.pro$/i.test(raw)) {
+      raw = 'https://api.lotusai.pro/v1';
+    }
+    return raw;
   }
 
   /**

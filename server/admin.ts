@@ -1129,7 +1129,12 @@ async function fetchOpusMaxKeyStatus(params: {
   windowHours?: number;
 }) {
   const { slot, label, family, providerId, baseUrl, secretKey, configuredAllowance = 5_000_000, windowHours = 5 } = params;
-  const cleanBaseUrl = (baseUrl || 'https://api.opusmax.pro').replace(/\/+$/, '');
+  let cleanBaseUrl = (baseUrl || 'https://api.opusmax.pro').replace(/\/v1\/?$/i, '').replace(/\/+$/, '');
+  if (/^https?:\/\/(www\.)?lotusai\.pro$/i.test(cleanBaseUrl) || (secretKey && secretKey.startsWith('sk-lotus-') && !cleanBaseUrl.includes('api.lotusai.pro'))) {
+    cleanBaseUrl = 'https://api.lotusai.pro';
+  } else if (/^https?:\/\/(www\.)?opusmax\.pro$/i.test(cleanBaseUrl)) {
+    cleanBaseUrl = 'https://api.opusmax.pro';
+  }
 
   if (!secretKey) {
     return {
@@ -1163,11 +1168,34 @@ async function fetchOpusMaxKeyStatus(params: {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 7000);
-    const resp = await fetch(`${cleanBaseUrl}/api/key-status?key=${encodeURIComponent(secretKey)}`, {
+    let resp = await fetch(`${cleanBaseUrl}/api/key-status`, {
       method: 'GET',
-      headers: { Accept: 'application/json', 'User-Agent': 'LightningAPI-Admin/1.0' },
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        Accept: 'application/json',
+        'User-Agent': 'LightningAPI-Admin/1.0',
+      },
       signal: controller.signal,
     });
+    let fallbackData: any = null;
+    if (!resp.ok) {
+      resp = await fetch(`${cleanBaseUrl}/api/key-status?key=${encodeURIComponent(secretKey)}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json', 'User-Agent': 'LightningAPI-Admin/1.0' },
+        signal: controller.signal,
+      });
+    } else {
+      const probeJson: any = await resp.json().catch(() => null);
+      if (probeJson?.status === 'error') {
+        resp = await fetch(`${cleanBaseUrl}/api/key-status?key=${encodeURIComponent(secretKey)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json', 'User-Agent': 'LightningAPI-Admin/1.0' },
+          signal: controller.signal,
+        });
+      } else {
+        fallbackData = probeJson;
+      }
+    }
     clearTimeout(timeout);
     const latencyMs = Date.now() - start;
 
@@ -1175,7 +1203,7 @@ async function fetchOpusMaxKeyStatus(params: {
       let errMsg = `Upstream returned HTTP ${resp.status}`;
       try {
         const errJson: any = await resp.json();
-        errMsg = errJson?.error?.message || errJson?.message || errMsg;
+        errMsg = errJson?.error?.message || errJson?.error || errJson?.message || errMsg;
       } catch {}
       return {
         slot,
@@ -1204,18 +1232,24 @@ async function fetchOpusMaxKeyStatus(params: {
       };
     }
 
-    const data: any = await resp.json();
-    let limitTokens = configuredAllowance > 0 ? configuredAllowance : 5_000_000;
-    if (typeof data.planName === 'string') {
+    const data: any = fallbackData || (await resp.json());
+    let limitTokens = Number(data.windowTokenLimit || 0) || (configuredAllowance > 0 ? configuredAllowance : 5_000_000);
+    if (!data.windowTokenLimit && typeof data.planName === 'string') {
       const xMatch = data.planName.match(/(\d+)\s*x/i);
       if (xMatch) {
         limitTokens = parseInt(xMatch[1], 10) * 1_000_000;
+      } else if (/pro/i.test(data.planName) && cleanBaseUrl.includes('lotusai')) {
+        limitTokens = 25_000_000;
+      } else if (/plus/i.test(data.planName) && cleanBaseUrl.includes('lotusai')) {
+        limitTokens = 7_000_000;
       }
     }
 
     const usagePercent = typeof data.usagePercent === 'number' ? Number(data.usagePercent) : 0;
     const remainingPercent = Math.max(0, Math.min(100, Number((100 - usagePercent).toFixed(2))));
-    const consumedTokens = Math.round((limitTokens * usagePercent) / 100);
+    const consumedTokens = typeof data.windowTokensUsed === 'number'
+      ? Number(data.windowTokensUsed)
+      : Math.round((limitTokens * usagePercent) / 100);
     const remainingTokens = Math.max(0, limitTokens - consumedTokens);
 
     const now = Date.now();
@@ -1428,7 +1462,14 @@ router.post('/providers/opusmax/update-key', async (req: AuthRequest, res: Respo
   }
 
   const cleanKey = apiKey.trim();
-  const cleanBaseUrl = ((typeof baseUrl === 'string' && baseUrl.trim()) || 'https://api.opusmax.pro').replace(/\/+$/, '');
+  let cleanBaseUrl = ((typeof baseUrl === 'string' && baseUrl.trim()) || (cleanKey.startsWith('sk-lotus-') ? 'https://api.lotusai.pro' : 'https://api.opusmax.pro'))
+    .replace(/\/v1\/?$/i, '')
+    .replace(/\/+$/, '');
+  if (/^https?:\/\/(www\.)?lotusai\.pro$/i.test(cleanBaseUrl) || cleanKey.startsWith('sk-lotus-')) {
+    cleanBaseUrl = 'https://api.lotusai.pro';
+  } else if (/^https?:\/\/(www\.)?opusmax\.pro$/i.test(cleanBaseUrl)) {
+    cleanBaseUrl = 'https://api.opusmax.pro';
+  }
   const encrypted = encryptText(cleanKey);
 
   try {

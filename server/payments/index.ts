@@ -14,7 +14,7 @@ export function getPaymentProvider(): PaymentProviderAdapter {
     return currentAdapterInstance;
   }
 
-  const providerType = (process.env.PAYMENT_PROVIDER || 'PAYU').toUpperCase();
+  const providerType = (process.env.PAYMENT_PROVIDER || '').toUpperCase();
   const isExplicitTestMode = process.env.PAYMENT_TEST_MODE === 'true';
 
   if (isExplicitTestMode) {
@@ -22,13 +22,25 @@ export function getPaymentProvider(): PaymentProviderAdapter {
     return currentAdapterInstance;
   }
 
-  if (providerType === 'PAYU' || Boolean(process.env.PAYU_MERCHANT_KEY)) {
+  // Respect explicit PAYMENT_PROVIDER env var first (so switching to CASHFREE works even if PAYU keys remain in env)
+  if (providerType === 'CASHFREE') {
+    currentAdapterInstance = new CashfreeAdapter();
+    return currentAdapterInstance;
+  }
+
+  if (providerType === 'PAYU') {
     currentAdapterInstance = new PayUAdapter();
     return currentAdapterInstance;
   }
 
-  if (providerType === 'CASHFREE' || Boolean(process.env.CASHFREE_APP_ID)) {
+  // Auto-detect fallback when PAYMENT_PROVIDER is unset
+  if (Boolean(process.env.CASHFREE_APP_ID) && Boolean(process.env.CASHFREE_SECRET_KEY)) {
     currentAdapterInstance = new CashfreeAdapter();
+    return currentAdapterInstance;
+  }
+
+  if (Boolean(process.env.PAYU_MERCHANT_KEY)) {
+    currentAdapterInstance = new PayUAdapter();
     return currentAdapterInstance;
   }
 

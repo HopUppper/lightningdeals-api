@@ -276,8 +276,32 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ plan, onClose }) =
         return;
       }
 
-      // 2. Direct Checkout URL (Cashfree or Hosted URL)
-      if (checkoutUrl && !checkoutUrl.includes('TEST_FALLBACK')) {
+      // 2. Cashfree PG v3 JS SDK Checkout
+      if (metadata?.payment_session_id && metadata?.mode !== 'TEST_FALLBACK') {
+        const loadCashfreeSdk = (): Promise<any> =>
+          new Promise((resolve, reject) => {
+            if ((window as any).Cashfree) return resolve((window as any).Cashfree);
+            const script = document.createElement('script');
+            script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+            script.async = true;
+            script.onload = () => resolve((window as any).Cashfree);
+            script.onerror = () => reject(new Error('Failed to load Cashfree Checkout SDK'));
+            document.head.appendChild(script);
+          });
+
+        const CashfreeSdk = await loadCashfreeSdk();
+        const cashfree = CashfreeSdk({
+          mode: metadata.cashfreeMode === 'sandbox' ? 'sandbox' : 'production',
+        });
+        await cashfree.checkout({
+          paymentSessionId: metadata.payment_session_id,
+          redirectTarget: '_self',
+        });
+        return;
+      }
+
+      // 3. Direct Hosted Checkout URL
+      if (checkoutUrl && !checkoutUrl.includes('TEST_FALLBACK') && !checkoutUrl.includes('payment_session_id')) {
         window.location.href = checkoutUrl;
         return;
       }
@@ -528,7 +552,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ plan, onClose }) =
                   </p>
                 ) : (
                   <p className="text-[10px] text-muted font-mono">
-                    Used by NPCI & PayU to deliver instant UPI collect requests & key confirmation.
+                    Used by NPCI &amp; payment partners to deliver instant UPI collect requests &amp; key confirmation.
                   </p>
                 )}
               </div>

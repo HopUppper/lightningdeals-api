@@ -103,9 +103,11 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
           ? `/checkout?order_id=${data.order_id}&payment_session_id=${data.payment_session_id}`
           : undefined,
         metadata: {
+          paymentGateway: 'CASHFREE',
           payment_session_id: data.payment_session_id,
           cf_order_id: data.cf_order_id,
           order_status: data.order_status,
+          cashfreeMode: this.env === 'PRODUCTION' ? 'production' : 'sandbox',
         },
       };
     } catch (err: any) {

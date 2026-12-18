@@ -224,199 +224,73 @@ export const ModelCatalog: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Homepage-Style Editorial Search & Filter Bar */}
-      <div className="rounded-2xl border-2 border-[#18181B] bg-white p-4 shadow-[4px_4px_0_0_#18181B] space-y-3">
-        <div className="flex flex-col lg:flex-row gap-2.5">
-          {/* Search */}
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52525B]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search model or API ID (e.g. claude-opus-5-5, gpt-4o, deepseek)..."
-              className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-[#FAF9F7] border border-zinc-300 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#18181B] cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Clean Inline Controls */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <select
-              value={selectedCapability}
-              onChange={(e) => setSelectedCapability(e.target.value)}
-              aria-label="Filter by capability"
-              className="px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-300 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
-            >
-              <option value="all">All Capabilities</option>
-              {CAPABILITY_OPTIONS.map((cap) => (
-                <option key={cap.id} value={cap.id}>{cap.label}</option>
-              ))}
-            </select>
-
-            <select
-              value={selectedPlanType}
-              onChange={(e) => setSelectedPlanType(e.target.value)}
-              aria-label="Filter by plan type"
-              className="px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-300 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
-            >
-              <option value="all">All Plans</option>
-              {BILLING_FILTER_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>{opt.label}</option>
-              ))}
-            </select>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              aria-label="Sort models"
-              className="px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-300 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
-            >
-              <option value="default">Sort: Catalog</option>
-              <option value="name_asc">Name (A–Z)</option>
-              <option value="name_desc">Name (Z–A)</option>
-              <option value="context_desc">Largest Context</option>
-              <option value="price_asc">Lowest Price</option>
-            </select>
-
-            {/* List / Grid Toggle */}
-            <div className="inline-flex rounded-xl border border-zinc-300 bg-[#FAF9F7] p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                title="Editorial List View"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'list' ? 'bg-[#18181B] text-white' : 'text-zinc-500 hover:text-[#18181B]'}`}
-              >
-                <List className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Card Grid View"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-[#18181B] text-white' : 'text-zinc-500 hover:text-[#18181B]'}`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
+      {/* Minimal Single-Row Search & Filter Bar */}
+      <div className="rounded-2xl border-2 border-[#18181B] bg-white p-3.5 sm:p-4 shadow-[4px_4px_0_0_#18181B] flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52525B]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search models (e.g. claude-opus-5-5, gpt-4o, deepseek)..."
+            className="w-full pl-10 pr-8 py-2.5 text-sm bg-[#FAF9F7] border border-zinc-300 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
+          />
+          {searchQuery && (
             <button
               type="button"
-              onClick={fetchCatalog}
-              disabled={loading}
-              title="Refresh live model catalog"
-              className="p-2 rounded-xl border border-zinc-300 bg-white hover:bg-[#FAF9F7] text-[#18181B] cursor-pointer disabled:opacity-50"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#18181B] cursor-pointer"
+              aria-label="Clear search"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <X className="w-4 h-4" />
             </button>
-          </div>
+          )}
         </div>
 
-        {/* Single-Row Scrollable Provider Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedProvider('all')}
-            className={`px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              selectedProvider === 'all'
-                ? 'bg-[#18181B] text-white border-[#18181B]'
-                : 'bg-[#FAF9F7] text-[#52525B] border-zinc-300 hover:border-[#18181B] hover:text-[#18181B]'
-            }`}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <select
+            value={selectedProvider}
+            onChange={(e) => setSelectedProvider(e.target.value)}
+            aria-label="Filter by provider"
+            className="flex-1 sm:flex-initial px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-[#FAF9F7] border border-zinc-300 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
           >
-            All ({models.length})
-          </button>
-          {PROVIDER_SECTIONS.map((sec) => {
-            const count = models.filter((m) => m.category_key === sec.key).length;
-            if (count === 0) return null;
-            const active = selectedProvider === sec.key;
-            return (
-              <button
-                key={sec.key}
-                type="button"
-                onClick={() => setSelectedProvider(active ? 'all' : sec.key)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#6D28D9] text-white border-[#18181B]'
-                    : 'bg-[#FAF9F7] text-[#52525B] border-zinc-300 hover:border-[#18181B] hover:text-[#18181B]'
-                }`}
-              >
-                {sec.name} ({count})
-              </button>
-            );
-          })}
-        </div>
+            <option value="all">All Providers ({models.length})</option>
+            {PROVIDER_SECTIONS.map((sec) => {
+              const count = models.filter((m) => m.category_key === sec.key).length;
+              if (count === 0) return null;
+              return (
+                <option key={sec.key} value={sec.key}>
+                  {sec.name} ({count})
+                </option>
+              );
+            })}
+          </select>
 
-        {/* Subtle Status Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200 text-xs text-[#52525B]">
-          <span>
-            Showing <strong className="text-[#18181B]">{filteredModels.length}</strong> models across{' '}
-            <strong className="text-[#18181B]">{groupedSections.length}</strong> {groupedSections.length === 1 ? 'provider' : 'providers'}
-          </span>
-          <div className="flex items-center gap-3">
-            {(searchQuery || selectedProvider !== 'all' || selectedCapability !== 'all' || selectedPlanType !== 'all' || sortBy !== 'default') && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="font-bold text-[#6D28D9] hover:underline cursor-pointer"
-              >
-                Reset
-              </button>
-            )}
-            <button type="button" onClick={() => toggleAllProviders(false)} className="font-medium hover:text-[#18181B] cursor-pointer">
-              Expand all
+          <select
+            value={selectedPlanType}
+            onChange={(e) => setSelectedPlanType(e.target.value)}
+            aria-label="Filter by plan type"
+            className="flex-1 sm:flex-initial px-3.5 py-2.5 text-xs sm:text-sm font-semibold bg-[#FAF9F7] border border-zinc-300 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
+          >
+            <option value="all">All Plans</option>
+            {BILLING_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>{opt.label}</option>
+            ))}
+          </select>
+
+          {(searchQuery || selectedProvider !== 'all' || selectedPlanType !== 'all' || selectedCapability !== 'all') && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-3 py-2 text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer shrink-0"
+            >
+              Reset
             </button>
-            <button type="button" onClick={() => toggleAllProviders(true)} className="font-medium hover:text-[#18181B] cursor-pointer">
-              Collapse all
-            </button>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Multi-Model Selection Tray */}
-      {selectedModelIds.length > 0 && (
-        <div className="rounded-2xl border-2 border-[#18181B] bg-[#F5F3FF] p-4 shadow-[4px_4px_0_0_#18181B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-              {selectedModelIds.length} Model{selectedModelIds.length > 1 ? 's' : ''} Selected
-            </p>
-            <p className="text-xs sm:text-sm font-bold text-[#18181B]">
-              {selectedModelsList.map((m) => m.display_name).join(', ')}
-            </p>
-            <p className="text-xs text-[#52525B]">
-              {commonCompatibleCategories.length > 0
-                ? `Compatible with: ${commonCompatibleCategories.map((c) => PLAN_CATEGORY_LABELS[c]).join(' · ')}`
-                : 'No single plan category supports all selected models together.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSelectedModelIds([])}
-              className="px-3.5 py-2 rounded-full border-2 border-[#18181B] bg-white text-xs font-bold text-[#18181B] cursor-pointer"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGoToCompatiblePlans(selectedModelIds)}
-              className="ax-pill-accent px-5 py-2.5 text-xs sm:text-sm"
-            >
-              <span>View Compatible Plans</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Empty State or Provider Sections */}
+      {/* Empty State or Clean Provider Sections */}
       {groupedSections.length === 0 ? (
         <div className="rounded-2xl border-2 border-[#18181B] bg-white p-12 text-center space-y-3 shadow-[4px_4px_0_0_#18181B]">
           <p className="font-display text-xl font-extrabold text-[#18181B]">No matching models found</p>
@@ -430,9 +304,8 @@ export const ModelCatalog: React.FC = () => {
           {groupedSections.map((section) => {
             const isCollapsed = Boolean(collapsedProviders[section.key]);
             const showAll = Boolean(expandedShowAll[section.key]);
-            const limit = viewMode === 'list' ? 8 : 6;
-            const visibleModels = showAll ? section.models : section.models.slice(0, limit);
-            const hasMore = section.models.length > limit;
+            const visibleModels = showAll ? section.models : section.models.slice(0, 8);
+            const hasMore = section.models.length > 8;
 
             return (
               <section
@@ -440,39 +313,32 @@ export const ModelCatalog: React.FC = () => {
                 id={`provider-${section.key}`}
                 className="rounded-2xl border-2 border-[#18181B] bg-white shadow-[4px_4px_0_0_#18181B] overflow-hidden"
               >
-                {/* Provider Header */}
+                {/* Clean Provider Header */}
                 <button
                   type="button"
                   onClick={() => toggleProviderCollapse(section.key)}
                   aria-expanded={!isCollapsed}
-                  className="w-full px-5 py-3.5 bg-[#FAF9F7] border-b-2 border-[#18181B] flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#F3F2EF] transition-colors"
+                  className="w-full px-5 sm:px-6 py-4 bg-[#FAF9F7] border-b-2 border-[#18181B] flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#F3F2EF] transition-colors"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-[#F5F3FF] border border-[#DDD6FE] flex items-center justify-center text-[#6D28D9] shrink-0">
-                      <Cpu className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
-                          {section.name}
-                        </h2>
-                        <span className="rounded-full bg-white border border-zinc-300 px-2.5 py-0.5 text-[11px] font-mono font-bold text-[#18181B]">
-                          {section.models.length}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#52525B] truncate">{section.description}</p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
+                        {section.name}
+                      </h2>
+                      <span className="rounded-full bg-white border border-zinc-300 px-2.5 py-0.5 text-[11px] font-mono font-bold text-[#52525B]">
+                        {section.models.length}
+                      </span>
                     </div>
                   </div>
-                  <div className="shrink-0 w-7 h-7 rounded-full border border-zinc-300 bg-white flex items-center justify-center text-[#18181B]">
+                  <div className="shrink-0 text-[#52525B]">
                     {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
                   </div>
                 </button>
 
-                {/* Editorial List View (Homepage Vibe) or Card Grid View */}
-                {!isCollapsed && viewMode === 'list' && (
+                {/* Spacious Editorial Rows */}
+                {!isCollapsed && (
                   <div className="divide-y divide-[#18181B]/12">
                     {visibleModels.map((model) => {
-                      const isSelected = selectedModelIds.includes(model.model_id);
                       const inRate = formatRate(model.customer_pricing.input_price_per_1m);
                       const outRate = formatRate(model.customer_pricing.output_price_per_1m);
                       const rateLabel = model.customer_pricing.price_per_image
@@ -487,53 +353,40 @@ export const ModelCatalog: React.FC = () => {
                         <div
                           key={model.model_id}
                           onClick={() => openDetailModal(model)}
-                          className={`px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 cursor-pointer transition-colors ${
-                            isSelected ? 'bg-[#F5F3FF]/60' : 'hover:bg-[#FAF9F7]'
-                          }`}
+                          className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-[#FAF9F7] transition-colors"
                         >
-                          {/* Left: Select + Name + Description */}
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={(e) => toggleSelectModel(e, model.model_id)}
-                              title={isSelected ? 'Deselect model' : 'Select model to match with plans'}
-                              className="text-[#6D28D9] mt-0.5 shrink-0 cursor-pointer"
-                              aria-label={`Select ${model.display_name}`}
-                            >
-                              {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-zinc-400" />}
-                            </button>
-                            <div className="min-w-0 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-display text-sm sm:text-base font-extrabold text-[#18181B]">
-                                  {model.display_name}
-                                </h3>
-                                <span className="rounded-full border border-zinc-300 bg-[#FAF9F7] px-2 py-0.5 text-[10px] font-mono font-semibold text-[#52525B]">
-                                  {formatContext(model.context_window)}
-                                </span>
-                              </div>
-                              <p className="text-xs text-[#52525B] line-clamp-1">{model.description}</p>
+                          {/* Left: Name + Context + Short Note */}
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-display text-base font-extrabold text-[#18181B]">
+                                {model.display_name}
+                              </h3>
+                              <span className="text-xs font-mono text-[#52525B]">
+                                · {formatContext(model.context_window)}
+                              </span>
                             </div>
+                            <p className="text-xs text-[#52525B] line-clamp-1 max-w-xl">
+                              {model.description}
+                            </p>
                           </div>
 
-                          {/* Right: Copyable API ID + Rate + Details */}
-                          <div className="flex flex-wrap items-center gap-3 md:justify-end shrink-0 pl-7 md:pl-0">
-                            <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F7] border border-zinc-300 px-2.5 py-1">
-                              <code className="text-[11px] font-mono font-bold text-[#6D28D9]">{model.model_id}</code>
-                              <button
-                                type="button"
-                                onClick={(e) => handleCopyId(e, model.model_id)}
-                                className="text-zinc-500 hover:text-[#18181B] cursor-pointer"
-                                aria-label={`Copy ${model.model_id}`}
-                              >
-                                {copiedId === model.model_id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                              </button>
-                            </div>
-                            <span className="text-xs font-mono font-semibold text-[#18181B] min-w-[100px] md:text-right">
+                          {/* Right: Copyable API ID + Rate */}
+                          <div className="flex flex-wrap items-center gap-3 sm:justify-end shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => handleCopyId(e, model.model_id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F7] hover:bg-[#F3F2EF] border border-zinc-300 px-2.5 py-1 text-[11px] font-mono font-bold text-[#6D28D9] cursor-pointer transition-colors"
+                              title={`Copy ${model.model_id}`}
+                            >
+                              <span>{model.model_id}</span>
+                              {copiedId === model.model_id ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-zinc-500" />
+                              )}
+                            </button>
+                            <span className="text-xs font-mono font-semibold text-[#18181B] min-w-[105px] sm:text-right">
                               {rateLabel}
-                            </span>
-                            <span className="text-xs font-bold text-[#6D28D9] inline-flex items-center gap-1">
-                              <span>Details</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
                             </span>
                           </div>
                         </div>
@@ -547,170 +400,9 @@ export const ModelCatalog: React.FC = () => {
                         className="w-full py-3 bg-[#FAF9F7] hover:bg-[#F3F2EF] text-xs font-bold text-[#6D28D9] cursor-pointer transition-colors"
                       >
                         {showAll
-                          ? `Show fewer (${section.name})`
-                          : `Show all ${section.models.length} models in ${section.name} →`}
+                          ? `Show fewer`
+                          : `Show all ${section.models.length} models →`}
                       </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Optional Card Grid View */}
-                {!isCollapsed && viewMode === 'grid' && (
-                  <div className="p-5 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {visibleModels.map((model) => {
-                        const isSelected = selectedModelIds.includes(model.model_id);
-                        const inRate = formatRate(model.customer_pricing.input_price_per_1m);
-                        const outRate = formatRate(model.customer_pricing.output_price_per_1m);
-                        const visibleCaps = model.capability_badges.slice(0, 4);
-                        const extraCaps = model.capability_badges.length - visibleCaps.length;
-
-                        return (
-                          <article
-                            key={model.model_id}
-                            onClick={() => openDetailModal(model)}
-                            className={`rounded-2xl border p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-all hover:shadow-md ${
-                              isSelected
-                                ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/40'
-                                : 'border-zinc-200 bg-white hover:border-[#18181B]'
-                            }`}
-                          >
-                            <div className="space-y-3">
-                              {/* Top Row */}
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#18181B] truncate">
-                                    {model.display_name}
-                                  </h3>
-                                  <p className="text-[11px] font-medium text-[#52525B]">
-                                    {model.provider}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={(e) => toggleSelectModel(e, model.model_id)}
-                                  title={isSelected ? 'Deselect model' : 'Select model to find compatible plans'}
-                                  className="text-[#6D28D9] hover:text-[#5B21B6] p-1 shrink-0 cursor-pointer"
-                                  aria-label={`Select ${model.display_name}`}
-                                >
-                                  {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-zinc-400" />}
-                                </button>
-                              </div>
-
-                              {/* API Model ID + Copy */}
-                              <div className="flex items-center justify-between gap-2 rounded-lg bg-[#FAF9F7] border border-zinc-200 px-2.5 py-1.5">
-                                <code className="text-[11px] font-mono font-bold text-[#6D28D9] truncate">
-                                  {model.model_id}
-                                </code>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleCopyId(e, model.model_id)}
-                                  className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-zinc-600 hover:text-[#18181B] cursor-pointer"
-                                  aria-label={`Copy ${model.model_id}`}
-                                >
-                                  {copiedId === model.model_id ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                      <span className="text-emerald-700">Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-
-                              {/* Description */}
-                              <p className="text-xs text-[#52525B] line-clamp-2 leading-relaxed min-h-[2.25rem]">
-                                {model.description}
-                              </p>
-
-                              {/* Metrics Strip */}
-                              {model.customer_pricing.price_per_image ? (
-                                <div className="rounded-xl bg-[#FAF9F7] border border-zinc-200 px-3 py-2 flex items-center justify-between text-xs">
-                                  <span className="text-[#52525B]">Image rate</span>
-                                  <span className="font-mono font-bold text-[#18181B]">{model.customer_pricing.price_per_image}</span>
-                                </div>
-                              ) : model.customer_pricing.video_pricing ? (
-                                <div className="rounded-xl bg-[#FAF9F7] border border-zinc-200 px-3 py-2 text-[11px]">
-                                  <span className="text-[#52525B] block">Video rate</span>
-                                  <span className="font-mono font-bold text-[#18181B]">{model.customer_pricing.video_pricing}</span>
-                                </div>
-                              ) : (
-                                <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F7] border border-zinc-200 p-2.5 text-center">
-                                  <div>
-                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">Context</span>
-                                    <span className="font-mono text-xs font-bold text-[#18181B]">{formatContext(model.context_window)}</span>
-                                  </div>
-                                  <div className="border-x border-zinc-200">
-                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">In / 1M</span>
-                                    <span className="font-mono text-xs font-bold text-[#18181B]">{inRate ?? 'Plan'}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-mono uppercase text-zinc-500 block">Out / 1M</span>
-                                    <span className="font-mono text-xs font-bold text-[#18181B]">{outRate ?? 'Plan'}</span>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Capability Badges */}
-                              <div className="flex flex-wrap gap-1.5">
-                                {visibleCaps.map((cap) => (
-                                  <span
-                                    key={cap}
-                                    className="px-2 py-0.5 rounded-full bg-[#FAF9F7] border border-zinc-200 text-[10px] font-semibold text-[#18181B]"
-                                  >
-                                    {cap}
-                                  </span>
-                                ))}
-                                {extraCaps > 0 && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] border border-[#DDD6FE] text-[10px] font-bold text-[#6D28D9]">
-                                    +{extraCaps} more
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Card Footer: Plan Compatibility */}
-                            <div className="pt-3 border-t border-dashed border-zinc-200 flex flex-wrap gap-1">
-                              {model.supported_plan_types.map((pt) => (
-                                <span
-                                  key={pt}
-                                  className="px-2 py-0.5 rounded bg-[#F3F2EF] text-[10px] font-medium text-[#52525B]"
-                                >
-                                  {pt === 'claude_max_rolling'
-                                    ? '5h Rolling'
-                                    : pt === 'claude_openai_credits'
-                                    ? 'API Credits'
-                                    : pt === 'openai_tokens'
-                                    ? 'OpenAI Tokens'
-                                    : pt === 'claude_tokens'
-                                    ? 'Claude Tokens'
-                                    : 'Local Models Tokens'}
-                                </span>
-                              ))}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-
-                    {hasMore && (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedShowAll((prev) => ({ ...prev, [section.key]: !showAll }))
-                          }
-                          className="w-full py-2.5 rounded-xl border border-zinc-300 bg-[#FAF9F7] hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] cursor-pointer transition-colors"
-                        >
-                          {showAll
-                            ? `Show fewer models (${section.name})`
-                            : `Show all ${section.models.length} models in ${section.name}`}
-                        </button>
-                      </div>
                     )}
                   </div>
                 )}

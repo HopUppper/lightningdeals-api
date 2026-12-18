@@ -2112,7 +2112,8 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
         res.flushHeaders();
         let firstTokenMs: number | null = null;
 
-        const isOpenAIStream = vendor?.protocol === 'openai-compatible' || vendor?.protocol === 'openai';
+        const isPreparedOpenAiEndpoint = prepared.url.includes('/chat/completions') || prepared.url.includes('/completions');
+        const isOpenAIStream = isPreparedOpenAiEndpoint && (vendor?.protocol === 'openai-compatible' || vendor?.protocol === 'openai');
         let openAiTransformer: OpenAIToAnthropicStreamTransformer | null = null;
         if (isOpenAIStream) {
           openAiTransformer = new OpenAIToAnthropicStreamTransformer(model, ensureAnthropicMessageId(requestId), friendlyModel);
@@ -2380,7 +2381,8 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
         return;
       } else {
         let data: any = await upstreamRes.json();
-        if (data && (vendor?.protocol === 'openai-compatible' || vendor?.protocol === 'openai' || data.object === 'chat.completion' || Array.isArray(data.choices))) {
+        const isAnthropicNativePayload = data && (data.type === 'message' || Array.isArray(data.content)) && !Array.isArray(data.choices) && data.object !== 'chat.completion';
+        if (data && !isAnthropicNativePayload && (vendor?.protocol === 'openai-compatible' || vendor?.protocol === 'openai' || data.object === 'chat.completion' || Array.isArray(data.choices))) {
           data = convertOpenAIResponseToAnthropic(data, model);
         }
         if (data) {

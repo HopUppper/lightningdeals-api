@@ -78,7 +78,6 @@ export const AdminLayout: React.FC = () => {
       title: 'Plans & Pricing',
       items: [
         { name: 'Plans & Offers', path: '/deez/plans', icon: Zap },
-        { name: 'Pricing & Margins', path: '/deez/pricing', icon: DollarSign, badge: 'MARGIN' },
         { name: 'Subscriptions', path: '/deez/subscriptions', icon: Layers },
         { name: 'Rewards', path: '/deez/rewards', icon: Award },
         { name: 'Referrals', path: '/deez/referrals', icon: Gift },
@@ -224,7 +223,7 @@ export const AdminLayout: React.FC = () => {
               <span>New Plan</span>
             </Link>
             <Link
-              to="/deez/pricing"
+              to="/deez/plans"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[#F8F8FA] text-[#18181B] border border-zinc-200 rounded-lg hover:bg-zinc-100 transition-colors"
             >
               <DollarSign className="w-3.5 h-3.5 text-[#6D28D9]" />

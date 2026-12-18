@@ -201,7 +201,6 @@ const AdminUsage = safeLazy(() => import('./pages/admin/AdminUsage').then(m => (
 const AdminTokens = safeLazy(() => import('./pages/admin/AdminTokens').then(m => ({ default: m.AdminTokens })));
 const AdminOrders = safeLazy(() => import('./pages/admin/AdminOrders').then(m => ({ default: m.AdminOrders })));
 const AdminHealth = safeLazy(() => import('./pages/admin/AdminHealth').then(m => ({ default: m.AdminHealth })));
-const AdminPricing = safeLazy(() => import('./pages/admin/AdminPricing').then(m => ({ default: m.AdminPricing })));
 const AdminModels = safeLazy(() => import('./pages/admin/AdminModels').then(m => ({ default: m.AdminModels })));
 const AdminRequests = safeLazy(() => import('./pages/admin/AdminRequests').then(m => ({ default: m.AdminRequests })));
 const AdminSecurity = safeLazy(() => import('./pages/admin/AdminSecurity').then(m => ({ default: m.AdminSecurity })));
@@ -366,7 +365,7 @@ export function App() {
                   <Route path="tokens" element={<AdminTokens />} />
                   <Route path="orders" element={<AdminOrders />} />
                   <Route path="health" element={<AdminHealth />} />
-                  <Route path="pricing" element={<AdminPricing />} />
+                  <Route path="pricing" element={<Navigate to="/deez/plans" replace />} />
                   <Route path="models" element={<AdminModels />} />
                   <Route path="requests" element={<AdminRequests />} />
                   <Route path="security" element={<AdminSecurity />} />

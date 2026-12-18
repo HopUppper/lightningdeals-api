@@ -102,6 +102,29 @@ interface CustomerItem {
 export const AdminCustomers: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [issuanceCaps, setIssuanceCaps] = useState<Record<string, {
+    ready: boolean;
+    providerId: string | null;
+    providerName: string;
+    availableBalanceUsd: number | null;
+    reason: string | null;
+  }> | null>(null);
+  const [capsLoading, setCapsLoading] = useState(false);
+
+  const fetchIssuanceCapabilities = async () => {
+    setCapsLoading(true);
+    try {
+      const res = await adminFetch('/api/admin/keys/issuance-capabilities');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.capabilities) setIssuanceCaps(data.capabilities);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setCapsLoading(false);
+    }
+  };
 
   // Filters
   const [search, setSearch] = useState('');
@@ -437,14 +460,14 @@ export const AdminCustomers: React.FC = () => {
 
   const openIssueKeyModal = (cust: CustomerItem) => {
     setSelectedKeyCustomer(cust);
-    setIssueBillingType('window');
+    setIssueBillingType('credit');
     setIssuePlanId('20000000');
     setIssueCreditBalanceUsd('7.00');
     setCustomTokens('');
     setSelectedProviderId('');
-    setIssueModelScope('all');
+    setIssueModelScope('claude' as any);
     setIssueKeyPrefix('sk_live_');
-    setIssueKeyName(`${cust.name.split(' ')[0]}'s Production Key`);
+    setIssueKeyName(`${cust.name.split(' ')[0]}'s Credit Key`);
     setIssueRpm('100');
     setIssueExpiryDays('');
     setIssueIsTrial(false);
@@ -452,6 +475,7 @@ export const AdminCustomers: React.FC = () => {
     setIssuedSecretKey(null);
     setIssuedKeyDetails(null);
     setShowIssueKeyModal(true);
+    fetchIssuanceCapabilities();
   };
 
   const handleIssueKeySubmit = async (e: React.FormEvent) => {
@@ -480,13 +504,26 @@ export const AdminCustomers: React.FC = () => {
     }
 
     try {
-      let finalAllowedFamilies = 'all';
-      if (issueModelScope === 'claude') {
-        finalAllowedFamilies = JSON.stringify(['claude']);
-      } else if (issueModelScope === 'openai') {
-        finalAllowedFamilies = JSON.stringify(['openai']);
-      } else if (issueModelScope === 'local') {
-        finalAllowedFamilies = JSON.stringify(['local', 'deepseek', 'gemini', 'grok', 'glm', 'minimax', 'kimi', 'qwen']);
+      let finalAllowedFamilies = JSON.stringify(['claude', 'openai']);
+      let resolvedProviderId: string | undefined = selectedProviderId || undefined;
+      if (issueBillingType === 'credit') {
+        finalAllowedFamilies = JSON.stringify(['claude', 'openai']);
+        resolvedProviderId = issuanceCaps?.credit?.providerId || resolvedProviderId;
+      } else if (issueBillingType === 'window') {
+        if (issueModelScope === 'openai') {
+          finalAllowedFamilies = JSON.stringify(['openai']);
+          const lotus = providers.find((p) => p.slug?.toLowerCase().includes('lotus') || p.name?.toLowerCase().includes('lotus'));
+          resolvedProviderId = lotus?.id || resolvedProviderId;
+        } else {
+          finalAllowedFamilies = JSON.stringify(['claude']);
+          resolvedProviderId = issuanceCaps?.window?.providerId || resolvedProviderId;
+        }
+      } else if (issueBillingType === 'token') {
+        resolvedProviderId = issuanceCaps?.token?.providerId || resolvedProviderId;
+        finalAllowedFamilies =
+          issueModelScope === 'local'
+            ? JSON.stringify(['local', 'deepseek', 'gemini', 'grok', 'glm', 'minimax', 'kimi', 'qwen'])
+            : JSON.stringify(['claude']);
       }
 
       const payload: any = {
@@ -496,10 +533,10 @@ export const AdminCustomers: React.FC = () => {
         plan: planName,
         rateLimitRpm: Number(issueRpm || 100),
         isTrial: issueIsTrial,
-        providerId: selectedProviderId || undefined,
+        providerId: resolvedProviderId,
         allowedModelFamilies: finalAllowedFamilies,
         allowedModels: 'all',
-        keyPrefix: issueKeyPrefix,
+        keyPrefix: 'sk_live_',
         expiryDays: issueExpiryDays ? Number(issueExpiryDays) : undefined,
       };
 
@@ -1563,7 +1600,8 @@ export const AdminCustomers: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setIssueBillingType('window');
-                        setIssueKeyName(`${selectedKeyCustomer.name.split(' ')[0]}'s Production Key`);
+                        setIssueModelScope('claude');
+                        setIssueKeyName(`${selectedKeyCustomer.name.split(' ')[0]}'s Rolling Key`);
                       }}
                       className={`p-2.5 rounded-control border text-left transition-all ${
                         issueBillingType === 'window'
@@ -1571,7 +1609,18 @@ export const AdminCustomers: React.FC = () => {
                           : 'bg-bg text-fg border-border hover:bg-subtle'
                       }`}
                     >
-                      <div className="font-bold text-xs">🔄 Rolling Pool</div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-xs">Rolling Pool</span>
+                        {issuanceCaps?.window && (
+                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                            issuanceCaps.window.ready
+                              ? (issueBillingType === 'window' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700')
+                              : (issueBillingType === 'window' ? 'bg-red-500/80 text-white' : 'bg-red-50 text-red-600')
+                          }`}>
+                            {issuanceCaps.window.ready ? 'Ready' : 'Offline'}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] opacity-80 mt-0.5">5-Hour Sliding Window</div>
                     </button>
 
@@ -1580,9 +1629,6 @@ export const AdminCustomers: React.FC = () => {
                       onClick={() => {
                         setIssueBillingType('credit');
                         setIssueKeyName(`${selectedKeyCustomer.name.split(' ')[0]}'s Credit Key`);
-                        // Auto-select ScaleMax if available
-                        const sm = providers.find(p => p.slug === 'scalemax');
-                        if (sm) setSelectedProviderId(sm.id);
                       }}
                       className={`p-2.5 rounded-control border text-left transition-all ${
                         issueBillingType === 'credit'
@@ -1590,7 +1636,18 @@ export const AdminCustomers: React.FC = () => {
                           : 'bg-bg text-fg border-border hover:bg-subtle'
                       }`}
                     >
-                      <div className="font-bold text-xs">💳 Credit Wallet</div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-xs">Credit Wallet</span>
+                        {issuanceCaps?.credit && (
+                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                            issuanceCaps.credit.ready
+                              ? (issueBillingType === 'credit' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700')
+                              : (issueBillingType === 'credit' ? 'bg-red-500/80 text-white' : 'bg-red-50 text-red-600')
+                          }`}>
+                            {issuanceCaps.credit.ready ? `$${(issuanceCaps.credit.availableBalanceUsd ?? 0).toFixed(2)}` : 'Unfunded'}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] opacity-80 mt-0.5">$ USD Balance Deductions</div>
                     </button>
 
@@ -1598,6 +1655,7 @@ export const AdminCustomers: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setIssueBillingType('token');
+                        setIssueModelScope('claude');
                         setIssueKeyName(`${selectedKeyCustomer.name.split(' ')[0]}'s Token Pack Key`);
                         setIssuePlanId('100000000');
                       }}
@@ -1607,7 +1665,18 @@ export const AdminCustomers: React.FC = () => {
                           : 'bg-bg text-fg border-border hover:bg-subtle'
                       }`}
                     >
-                      <div className="font-bold text-xs">📦 Token Pack</div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-xs">Token Pack</span>
+                        {issuanceCaps?.token && (
+                          <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                            issuanceCaps.token.ready
+                              ? (issueBillingType === 'token' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700')
+                              : (issueBillingType === 'token' ? 'bg-red-500/80 text-white' : 'bg-red-50 text-red-600')
+                          }`}>
+                            {issuanceCaps.token.ready ? `$${(issuanceCaps.token.availableBalanceUsd ?? 0).toFixed(2)}` : 'No Credit'}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] opacity-80 mt-0.5">Consumable Lifetime Tokens</div>
                     </button>
                   </div>
@@ -1728,69 +1797,126 @@ export const AdminCustomers: React.FC = () => {
                   </div>
                 )}
 
-                {/* 4. Upstream Vendor Provider */}
+                {/* 4. Live Upstream Master Key & Auto-Routing Status */}
+                {(() => {
+                  const cap = issuanceCaps?.[issueBillingType];
+                  const creditExceeds =
+                    issueBillingType === 'credit' &&
+                    cap?.ready &&
+                    cap.availableBalanceUsd !== null &&
+                    Number(issueCreditBalanceUsd || 0) > cap.availableBalanceUsd;
+
+                  return (
+                    <div className={`p-3 rounded-control border text-xs space-y-1 font-sans ${
+                      capsLoading
+                        ? 'bg-bg border-border text-muted'
+                        : cap && (!cap.ready || creditExceeds)
+                        ? 'bg-red-500/10 border-red-500/30 text-red-700'
+                        : 'bg-emerald-500/5 border-emerald-500/20 text-emerald-800'
+                    }`}>
+                      <div className="flex items-center justify-between font-bold">
+                        <span>
+                          {capsLoading
+                            ? 'Checking live upstream master key capacity...'
+                            : cap?.ready && !creditExceeds
+                            ? `Auto-Routed: ${cap.providerName}`
+                            : `Cannot Issue ${issueBillingType === 'credit' ? 'Credit' : issueBillingType === 'token' ? 'Token Pack' : '5h Rolling'} Key`}
+                        </span>
+                        {cap?.availableBalanceUsd !== null && cap?.availableBalanceUsd !== undefined && (
+                          <span className="font-mono">${cap.availableBalanceUsd.toFixed(2)} available</span>
+                        )}
+                      </div>
+                      {!capsLoading && cap && !cap.ready && cap.reason && (
+                        <p className="text-[11px]">{cap.reason}</p>
+                      )}
+                      {!capsLoading && creditExceeds && (
+                        <p className="text-[11px]">
+                          Requested ${Number(issueCreditBalanceUsd || 0).toFixed(2)} exceeds available master credit (${cap?.availableBalanceUsd?.toFixed(2)}).
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 5. Automatic Plan-Driven Ecosystem & Provider Selection */}
+                {issueBillingType === 'credit' ? (
+                  <div className="px-3 py-2 rounded-control bg-bg border border-border flex items-center justify-between text-xs font-sans">
+                    <span className="font-semibold text-fg">Authorized Models</span>
+                    <span className="font-mono font-bold text-violet-700">Claude + OpenAI (Automatic)</span>
+                  </div>
+                ) : issueBillingType === 'window' ? (
+                  <div className="space-y-1.5 font-sans">
+                    <label className="block text-xs font-semibold text-fg">Rolling Plan Source</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIssueModelScope('claude')}
+                        className={`p-2.5 rounded-control border text-left transition-all ${
+                          issueModelScope !== 'openai'
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-bg text-fg border-border hover:bg-subtle'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">OpusMax (Claude)</div>
+                        <div className="text-[10px] opacity-80">Claude 5h Rolling Window</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIssueModelScope('openai')}
+                        className={`p-2.5 rounded-control border text-left transition-all ${
+                          issueModelScope === 'openai'
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-bg text-fg border-border hover:bg-subtle'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">LotusAI (Codex)</div>
+                        <div className="text-[10px] opacity-80">Codex / OpenAI 5h Rolling</div>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 font-sans">
+                    <label className="block text-xs font-semibold text-fg">Token Pack Type</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIssueModelScope('claude')}
+                        className={`p-2.5 rounded-control border text-left transition-all ${
+                          issueModelScope !== 'local'
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-bg text-fg border-border hover:bg-subtle'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">Claude Token Pack</div>
+                        <div className="text-[10px] opacity-80">Claude Models Only</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIssueModelScope('local')}
+                        className={`p-2.5 rounded-control border text-left transition-all ${
+                          issueModelScope === 'local'
+                            ? 'bg-violet-600 text-white border-violet-600'
+                            : 'bg-bg text-fg border-border hover:bg-subtle'
+                        }`}
+                      >
+                        <div className="font-bold text-xs">Local Models Token Pack</div>
+                        <div className="text-[10px] opacity-80">DeepSeek, Grok, Qwen, GLM</div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. Key Mode */}
                 <div>
-                  <label className="block text-fg mb-1 font-bold uppercase text-[11px]">Upstream Vendor Provider</label>
+                  <label className="block text-fg mb-1 font-bold uppercase text-[11px]">Key Mode</label>
                   <select
-                    value={selectedProviderId}
-                    onChange={(e) => setSelectedProviderId(e.target.value)}
+                    value={issueIsTrial ? 'trial' : 'production'}
+                    onChange={(e) => setIssueIsTrial(e.target.value === 'trial')}
                     className="w-full bg-bg border border-border rounded-control p-2 text-xs text-fg focus:outline-none font-mono"
                   >
-                    <option value="">System Default / Primary Vendor (Opus Max)</option>
-                    {providers.filter((p) => p.status !== 'disabled').map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.status === 'connected' ? 'Connected' : p.status}) {p.isPrimary ? '★ Primary' : ''}
-                      </option>
-                    ))}
+                    <option value="production">Production Key</option>
+                    <option value="trial">Free Trial Key</option>
                   </select>
-                  <p className="text-[10px] text-muted mt-0.5">
-                    Directly binds this key to the selected upstream vendor (ScaleMax, Opus Max, LotusAI).
-                  </p>
-                </div>
-
-                {/* 5. Ecosystem & Model Scope Permissions */}
-                <div>
-                  <label className="block text-fg mb-1 font-bold uppercase text-[11px]">Ecosystem & Model Permissions</label>
-                  <select
-                    value={issueModelScope}
-                    onChange={(e) => setIssueModelScope(e.target.value as any)}
-                    className="w-full bg-bg border border-border rounded-control p-2 text-xs text-fg focus:outline-none font-mono"
-                  >
-                    <option value="all">Universal (All Models: Claude, OpenAI, Local Models)</option>
-                    <option value="claude">Claude Frontier Only (Sonnet 5.5, Opus 5.5, Sonnet 5, Fable 5.1)</option>
-                    <option value="openai">OpenAI Frontier Only (GPT-4o, o1, o3-mini, GPT-4.5)</option>
-                    <option value="local">Local Models Only (DeepSeek V3/R1, Grok, Qwen, GLM)</option>
-                  </select>
-                  <p className="text-[10px] text-muted mt-0.5">
-                    Enforces gateway permission boundary. Requests to unauthorized families are blocked.
-                  </p>
-                </div>
-
-                {/* 6. Key Prefix & Key Type (2 Columns) */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-fg mb-1 font-bold uppercase text-[11px]">Key Prefix</label>
-                    <select
-                      value={issueKeyPrefix}
-                      onChange={(e) => setIssueKeyPrefix(e.target.value)}
-                      className="w-full bg-bg border border-border rounded-control p-2 text-xs text-fg focus:outline-none font-mono"
-                    >
-                      <option value="sk_live_">sk_live_ (Standard)</option>
-                      <option value="ld_live_">ld_live_ (Lightning Deals)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-fg mb-1 font-bold uppercase text-[11px]">Key Mode</label>
-                    <select
-                      value={issueIsTrial ? 'trial' : 'production'}
-                      onChange={(e) => setIssueIsTrial(e.target.value === 'trial')}
-                      className="w-full bg-bg border border-border rounded-control p-2 text-xs text-fg focus:outline-none font-mono"
-                    >
-                      <option value="production">Production Key</option>
-                      <option value="trial">Free Trial Key</option>
-                    </select>
-                  </div>
                 </div>
 
                 {/* 7. Rate Limits & Expiry (2 Columns) */}
@@ -1831,7 +1957,17 @@ export const AdminCustomers: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={issueSubmitting}
+                    disabled={
+                      issueSubmitting ||
+                      capsLoading ||
+                      Boolean(issuanceCaps && issuanceCaps[issueBillingType] && !issuanceCaps[issueBillingType].ready) ||
+                      Boolean(
+                        issueBillingType === 'credit' &&
+                        issuanceCaps?.credit?.availableBalanceUsd !== null &&
+                        issuanceCaps?.credit?.availableBalanceUsd !== undefined &&
+                        Number(issueCreditBalanceUsd || 0) > issuanceCaps.credit.availableBalanceUsd
+                      )
+                    }
                     className="flex-1 py-2.5 rounded-control bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold shadow-md cursor-pointer disabled:opacity-50"
                   >
                     {issueSubmitting ? 'Provisioning Key...' : 'Issue Key Now'}

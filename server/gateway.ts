@@ -2127,9 +2127,16 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
         let reportedReasoningTokens: number | null = null;
         let streamedCharsLength = 0;
         let streamedThinking = '';
-        let suppressedThinkingBlock = false;
+        const suppressedBlockIndices = new Set<number>();
+        let activeBlockType: string | null = null;
+        let pendingEventLine: string | null = null;
         const nativeTextSanitizer = new StreamChunkSanitizer(friendlyModel);
         const nativeThinkingSanitizer = new StreamChunkSanitizer(friendlyModel);
+
+        const writeAnthropicEvent = (eventType: string, payloadObj: any) => {
+          res.write(`event: ${eventType}\ndata: ${JSON.stringify(payloadObj)}\n\n`);
+          if (typeof (res as any).flush === 'function') (res as any).flush();
+        };
 
         if (reader) {
           while (true) {
@@ -2150,8 +2157,17 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
                 res.write(`${line}\n`);
                 continue;
               }
+              if (trimmed.startsWith('event:')) {
+                pendingEventLine = trimmed;
+                continue;
+              }
+              if (trimmed === '') {
+                continue;
+              }
               if (trimmed.startsWith('data:')) {
                 const jsonStr = trimmed.slice(5).trim();
+                const currentEventHeader = pendingEventLine;
+                pendingEventLine = null;
 
                 if (openAiTransformer) {
                   if (jsonStr === '[DONE]') {
@@ -2190,37 +2206,39 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
                         reportedInputTokens = Number(u.input_tokens || 0) + reportedCachedTokens;
                       }
                       if (firstTokenMs === null) firstTokenMs = Date.now() - startTime;
-                      res.write(`data: ${JSON.stringify(data)}\n\n`);
-                      if (typeof (res as any).flush === 'function') (res as any).flush();
+                      writeAnthropicEvent('message_start', data);
                       continue;
                     }
 
                     if (data.type === 'content_block_start') {
-                      if (data.content_block?.type === 'thinking' && !isThinkingRequested) {
-                        suppressedThinkingBlock = true;
+                      const blockIdx = typeof data.index === 'number' ? data.index : 0;
+                      const blockType = data.content_block?.type || 'text';
+                      if (blockType === 'thinking' && !isThinkingRequested) {
+                        suppressedBlockIndices.add(blockIdx);
                         continue;
                       }
-                      res.write(`data: ${JSON.stringify(data)}\n\n`);
+                      activeBlockType = blockType;
+                      writeAnthropicEvent('content_block_start', data);
                       continue;
                     }
 
                     if (data.type === 'content_block_delta') {
+                      const blockIdx = typeof data.index === 'number' ? data.index : 0;
+                      if (suppressedBlockIndices.has(blockIdx)) {
+                        continue;
+                      }
                       if (data.delta?.type === 'thinking_delta') {
-                        if (!isThinkingRequested) {
-                          continue;
-                        }
+                        if (!isThinkingRequested) continue;
                         const cleanThinking = nativeThinkingSanitizer.process(data.delta.thinking || '');
                         if (!cleanThinking) continue;
                         streamedThinking += cleanThinking;
                         data.delta.thinking = cleanThinking;
-                        res.write(`data: ${JSON.stringify(data)}\n\n`);
+                        writeAnthropicEvent('content_block_delta', data);
                         continue;
                       } else if (data.delta?.type === 'signature_delta') {
-                        if (!isThinkingRequested) {
-                          continue;
-                        }
+                        if (!isThinkingRequested) continue;
                         data.delta.signature = generateAnthropicThinkingSignature(streamedThinking, model, data.delta.signature);
-                        res.write(`data: ${JSON.stringify(data)}\n\n`);
+                        writeAnthropicEvent('content_block_delta', data);
                         continue;
                       } else if (data.delta?.type === 'text_delta') {
                         const rawText = data.delta.text || '';
@@ -2232,26 +2250,43 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
                           data.delta.text = cleanText;
                         }
                         streamedCharsLength += data.delta.text.length;
-                        res.write(`data: ${JSON.stringify(data)}\n\n`);
+                        writeAnthropicEvent('content_block_delta', data);
                         continue;
                       }
+                      // input_json_delta or other delta types
+                      writeAnthropicEvent('content_block_delta', data);
+                      continue;
                     }
 
                     if (data.type === 'content_block_stop') {
-                      if (suppressedThinkingBlock) {
-                        suppressedThinkingBlock = false;
+                      const blockIdx = typeof data.index === 'number' ? data.index : 0;
+                      if (suppressedBlockIndices.has(blockIdx)) {
+                        suppressedBlockIndices.delete(blockIdx);
                         continue;
                       }
-                      const flushedText = nativeTextSanitizer.flush();
-                      if (flushedText && flushedText.length > 0) {
-                        streamedCharsLength += flushedText.length;
-                        res.write(`data: ${JSON.stringify({
-                          type: 'content_block_delta',
-                          index: data.index ?? 0,
-                          delta: { type: 'text_delta', text: flushedText },
-                        })}\n\n`);
+                      if (activeBlockType === 'thinking' && isThinkingRequested) {
+                        const flushedThinking = nativeThinkingSanitizer.flush();
+                        if (flushedThinking && flushedThinking.length > 0) {
+                          streamedThinking += flushedThinking;
+                          writeAnthropicEvent('content_block_delta', {
+                            type: 'content_block_delta',
+                            index: blockIdx,
+                            delta: { type: 'thinking_delta', thinking: flushedThinking },
+                          });
+                        }
+                      } else if (activeBlockType === 'text' || activeBlockType === null) {
+                        const flushedText = nativeTextSanitizer.flush();
+                        if (flushedText && flushedText.length > 0) {
+                          streamedCharsLength += flushedText.length;
+                          writeAnthropicEvent('content_block_delta', {
+                            type: 'content_block_delta',
+                            index: blockIdx,
+                            delta: { type: 'text_delta', text: flushedText },
+                          });
+                        }
                       }
-                      res.write(`data: ${JSON.stringify(data)}\n\n`);
+                      activeBlockType = null;
+                      writeAnthropicEvent('content_block_stop', data);
                       continue;
                     }
 
@@ -2262,21 +2297,25 @@ export async function handleMessagesEndpoint(req: Request, res: Response) {
                         data.usage.usage_source = 'anthropic';
                         reportedOutputTokens = Number(data.usage.output_tokens || 0);
                       }
-                      res.write(`data: ${JSON.stringify(data)}\n\n`);
+                      writeAnthropicEvent('message_delta', data);
                       continue;
                     }
 
-                    res.write(`data: ${JSON.stringify(data)}\n\n`);
+                    const evName = data.type || (currentEventHeader ? currentEventHeader.slice(6).trim() : null);
+                    if (evName) {
+                      writeAnthropicEvent(evName, data);
+                    } else {
+                      res.write(`data: ${JSON.stringify(data)}\n\n`);
+                    }
                   } catch {
-                    res.write(`${line}\n`);
+                    if (currentEventHeader) res.write(`${currentEventHeader}\n`);
+                    res.write(`${line}\n\n`);
                   }
                 } else {
-                  res.write(`${line}\n`);
+                  if (currentEventHeader) res.write(`${currentEventHeader}\n`);
+                  res.write(`${line}\n\n`);
                 }
               } else {
-                if (trimmed.startsWith(':') && /scalemax|opusmax|minimax|sm_live/i.test(trimmed)) {
-                  continue;
-                }
                 const safeLine = sanitizeModelResponse(line, friendlyModel);
                 res.write(`${safeLine}\n`);
               }

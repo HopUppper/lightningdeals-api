@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { SkeletonBlock } from '../../components/ui/Skeleton';
 import {
   Users,
   Search,
@@ -743,12 +744,19 @@ export const AdminCustomers: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center text-xs text-muted font-mono">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-violet-600 mb-2" />
-                    <span>Loading customer accounts & geolocation data...</span>
-                  </td>
-                </tr>
+                <>
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={idx} aria-hidden="true">
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-4 w-36" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-4 w-24" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-4 w-16" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-4 w-20" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-4 w-16" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-5 w-16 rounded-full" /></td>
+                      <td className="py-3.5 px-4"><SkeletonBlock className="h-7 w-20" /></td>
+                    </tr>
+                  ))}
+                </>
               ) : filteredCustomers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-xs text-muted font-mono space-y-2">

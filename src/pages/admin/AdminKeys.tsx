@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Key, Plus, Sparkles, Filter, Search, Copy, Check, Trash2, ShieldAlert, RefreshCw, Clock, ArrowRight, Activity } from 'lucide-react';
 import { adminFetch } from '../../utils/api';
+import { TableRowsSkeleton } from '../../components/ui/Skeleton';
 
 export const AdminKeys: React.FC = () => {
   const [keys, setKeys] = useState<any[]>([]);
@@ -574,7 +575,9 @@ export const AdminKeys: React.FC = () => {
       {/* Keys Table */}
       <div className="technical-panel overflow-hidden">
         {loading ? (
-          <div className="py-12 text-center text-xs font-mono text-muted">Loading API keys...</div>
+          <div className="p-4">
+            <TableRowsSkeleton rows={5} />
+          </div>
         ) : keys.length === 0 ? (
           <div className="py-12 text-center text-xs font-mono text-muted">No API keys matching current filters.</div>
         ) : (

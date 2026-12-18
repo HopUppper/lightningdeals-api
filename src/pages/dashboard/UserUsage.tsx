@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MetricsGridSkeleton, TableRowsSkeleton } from '../../components/ui/Skeleton';
 import {
   Activity,
   Clock,
@@ -125,9 +126,9 @@ export const UserUsage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-20 text-center space-y-3 font-mono text-xs">
-        <div className="w-6 h-6 border-2 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-[#64607d]">Synchronizing account usage ledger...</p>
+      <div className="space-y-6">
+        <MetricsGridSkeleton count={4} />
+        <TableRowsSkeleton rows={6} />
       </div>
     );
   }

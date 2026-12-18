@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Key, Activity, Zap, Server, ShieldCheck, DollarSign, Clock, HelpCircle, AlertTriangle, RefreshCw, CheckCircle2, Layers, ShoppingBag, Gift, ArrowUpRight } from 'lucide-react';
 import { adminFetch } from '../../utils/api';
+import { MetricsGridSkeleton, TableRowsSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 
 export const AdminOverview: React.FC = () => {
@@ -63,9 +64,10 @@ export const AdminOverview: React.FC = () => {
 
   if (loading && !overview) {
     return (
-      <div className="py-20 text-center font-mono text-xs text-muted flex flex-col items-center justify-center gap-3">
-        <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <span>Querying cluster telemetry & database metrics...</span>
+      <div className="space-y-6">
+        <MetricsGridSkeleton count={4} />
+        <MetricsGridSkeleton count={4} />
+        <TableRowsSkeleton rows={5} />
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { TableRowsSkeleton } from '../../components/ui/Skeleton';
 import {
   Key,
   ShieldCheck,
@@ -296,9 +297,8 @@ export const UserKeys: React.FC = () => {
       {/* Keys List Table */}
       <div className="bg-white rounded-3xl border border-[#ede8e1] overflow-hidden shadow-playful">
         {loading ? (
-          <div className="py-16 text-center space-y-3">
-            <div className="w-6 h-6 border-2 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-[#64607d]">Loading your assigned API keys...</p>
+          <div className="p-4">
+            <TableRowsSkeleton rows={4} />
           </div>
         ) : error ? (
           <div className="py-12 text-center space-y-3 px-4">

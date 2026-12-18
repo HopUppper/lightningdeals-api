@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { CardsGridSkeleton } from './ui/Skeleton';
 import {
   Check,
   AlertTriangle,
@@ -403,10 +404,7 @@ export const PricingConfigurator: React.FC = () => {
                 </button>
               </div>
             ) : loading && categoryPlans.length === 0 ? (
-              <div className="rounded-xl border border-zinc-200 bg-[#F8F8FA] p-8 text-center text-xs font-mono text-[#52525B] flex items-center justify-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-[#6D28D9]" />
-                <span>Loading configured plans...</span>
-              </div>
+              <CardsGridSkeleton count={3} cols={3} />
             ) : error && categoryPlans.length === 0 ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center space-y-3">
                 <p className="text-sm font-semibold text-rose-800">{error}</p>

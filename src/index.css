@@ -884,3 +884,34 @@ pre::-webkit-scrollbar-thumb:hover {
 .dashboard-shell table tbody tr:hover {
   background-color: #faf9f7;
 }
+
+/* ============================================================
+   EDITORIAL SKELETON SHIMMER SYSTEM
+   ============================================================ */
+@keyframes skeleton-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #efede8 0%,
+    #f7f6f3 40%,
+    #efede8 80%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: #efede8;
+  }
+}
+

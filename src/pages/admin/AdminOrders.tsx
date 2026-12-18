@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Search, Filter, RefreshCw, CheckCircle2, AlertCircle, ShieldCheck, Zap, ArrowUpRight } from 'lucide-react';
 import { adminFetch } from '../../utils/api';
+import { TableRowsSkeleton } from '../../components/ui/Skeleton';
 
 export const AdminOrders: React.FC = () => {
   const [orders, setOrders] = useState<any[]>([]);
@@ -164,8 +165,8 @@ export const AdminOrders: React.FC = () => {
       {/* Orders Table */}
       <div className="bg-card border border-border rounded-panel overflow-hidden shadow-xs">
         {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-muted flex items-center justify-center gap-2">
-            <RefreshCw className="w-4 h-4 animate-spin text-violet-600" /> Loading payment records...
+          <div className="p-4">
+            <TableRowsSkeleton rows={5} />
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="py-16 text-center text-xs font-mono text-muted">No orders match your filter criteria.</div>

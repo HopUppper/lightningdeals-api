@@ -42,6 +42,7 @@ import { AxHowItWorks } from './components/homepage/AxHowItWorks';
 import { AxFaqSection } from './components/homepage/AxFaqSection';
 import { SiteFooter } from './components/SiteFooter';
 import { SupportWidget } from './components/SupportWidget';
+import { RoutePageSkeleton } from './components/ui/Skeleton';
 
 const PageLoader: React.FC = () => (
   <div className="min-h-screen bg-bg text-muted flex flex-col items-center justify-center space-y-3 font-mono text-xs">
@@ -242,7 +243,7 @@ export function App() {
           <CartProvider>
             <PlansProvider>
               <ScrollToHash />
-              <Suspense fallback={<PageLoader />}>
+              <Suspense fallback={<RoutePageSkeleton />}>
               <Routes>
                 {/* Dedicated Public Routes (Billion-Dollar Multi-Page Architecture) */}
                 <Route path="/" element={<LandingPage />} />

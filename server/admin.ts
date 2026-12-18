@@ -22,6 +22,7 @@ import { VendorRenewalService } from './providers/vendorRenewalService';
 import { ProviderDiscoveryRegistry } from './providers/ProviderDiscoveryRegistry';
 import { calculateAggregateAccounting } from './accounting/aggregateAccounting';
 import { isLocalModelFamily, isClaudeOrOpenAIModelFamily } from './providers/credentialResolver';
+import { refreshScaleMaxPool, getExtraScaleMaxKeysEncrypted, saveExtraScaleMaxKeysEncrypted } from './providers/scaleMaxPool';
 import { InventoryService } from './inventory/inventoryService';
 import { AutomationEngine } from './automation/jobs';
 import { activateOrRenewSubscription } from './subscriptions/subscriptionEngine';
@@ -532,12 +533,22 @@ router.get('/providers/scalemax/live-status', async (req: AuthRequest, res: Resp
     const activeTokenKey = scalemaxProvider?.tokenApiKeyEncrypted ? decryptText(scalemaxProvider.tokenApiKeyEncrypted) : '';
     const activeLocalKey = (scalemaxProvider as any)?.localTokenApiKeyEncrypted ? decryptText((scalemaxProvider as any).localTokenApiKeyEncrypted) : '';
     const activeCreditKey = scalemaxProvider?.creditApiKeyEncrypted ? decryptText(scalemaxProvider.creditApiKeyEncrypted) : '';
+    const extraEncryptedKeys = await getExtraScaleMaxKeysEncrypted();
+    const extraDecryptedKeys = extraEncryptedKeys.map((enc, idx) => ({
+      keyIndex: 4 + idx,
+      slotName: `Slot #${4 + idx}`,
+      secretKey: (() => { try { return decryptText(enc); } catch { return ''; } })(),
+    }));
 
     const keysToInspect = [
       { keyIndex: 1, slotName: 'Slot #1', secretKey: activeTokenKey },
       { keyIndex: 2, slotName: 'Slot #2', secretKey: activeLocalKey },
       { keyIndex: 3, slotName: 'Slot #3', secretKey: activeCreditKey },
+      ...extraDecryptedKeys,
     ];
+
+    // Keep gateway routing pool warmed in background
+    refreshScaleMaxPool(false).catch(() => {});
 
     const summarizeModelFamilies = (ids: string[]): string => {
       if (!ids.length) return 'No models returned';
@@ -950,60 +961,63 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
     const encrypted = encryptText(cleanKey);
     const updateData: any = {};
 
-    // Probe ScaleMax /v1/usage to auto-detect whether this key is credit or token mode
-    let detectedMode: string | null = null;
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
-      const usageProbe = await fetch('https://api.scalemax.pro/v1/usage', {
-        method: 'GET',
-        headers: { Authorization: 'Bearer ' + cleanKey, 'User-Agent': 'LightningAPI-Admin/1.0' },
-        signal: controller.signal,
+    if (keyIndex === 'new') {
+      const extra = await getExtraScaleMaxKeysEncrypted();
+      extra.push(encrypted);
+      await saveExtraScaleMaxKeysEncrypted(extra);
+      await refreshScaleMaxPool(true);
+      const newIndex = 3 + extra.length;
+      return res.json({
+        success: true,
+        message: `Key #${newIndex} added and activated in pool`,
+        keyIndex: newIndex,
+        prefix: cleanKey.slice(0, 12) + '••••••••',
       });
-      clearTimeout(timeout);
-      if (usageProbe.ok) {
-        const uData: any = await usageProbe.json();
-        detectedMode = (uData?.key?.mode || '').toLowerCase() || null;
-      }
-    } catch {}
+    }
 
-    if (keyIndex === 1) {
+    const numericIndex = Number(keyIndex);
+    if (numericIndex === 1) {
       updateData.tokenApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_TOKEN_API_KEY = cleanKey;
       process.env.SCALEMAX_TOKEN_MASTER_API_KEY = cleanKey;
-      if (detectedMode === 'credit' && !scalemaxProvider.creditApiKeyEncrypted) {
-        updateData.creditApiKeyEncrypted = encrypted;
-        updateData.masterApiKeyEncrypted = encrypted;
-        process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
-        process.env.SCALEMAX_MASTER_API_KEY = cleanKey;
-      }
-    } else if (keyIndex === 2) {
+    } else if (numericIndex === 2) {
       updateData.localTokenApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_LOCAL_TOKEN_API_KEY = cleanKey;
-      if (detectedMode === 'credit' && !scalemaxProvider.creditApiKeyEncrypted) {
-        updateData.creditApiKeyEncrypted = encrypted;
-        updateData.masterApiKeyEncrypted = encrypted;
-        process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
-        process.env.SCALEMAX_MASTER_API_KEY = cleanKey;
-      }
-    } else if (keyIndex === 3) {
+    } else if (numericIndex === 3) {
       updateData.creditApiKeyEncrypted = encrypted;
       updateData.masterApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
       process.env.SCALEMAX_MASTER_API_KEY = cleanKey;
+    } else if (numericIndex >= 4) {
+      const extra = await getExtraScaleMaxKeysEncrypted();
+      const extraIdx = numericIndex - 4;
+      if (extraIdx >= extra.length) {
+        extra.push(encrypted);
+      } else {
+        extra[extraIdx] = encrypted;
+      }
+      await saveExtraScaleMaxKeysEncrypted(extra);
+      await refreshScaleMaxPool(true);
+      return res.json({
+        success: true,
+        message: `Key #${numericIndex} successfully updated and activated`,
+        keyIndex: numericIndex,
+        prefix: cleanKey.slice(0, 12) + '••••••••',
+      });
     } else {
-      return res.status(400).json({ error: { message: 'Invalid keyIndex: must be 1, 2, or 3' } });
+      return res.status(400).json({ error: { message: 'Invalid keyIndex' } });
     }
 
     await prisma.vendorProvider.update({
       where: { id: scalemaxProvider.id },
       data: updateData,
     });
+    await refreshScaleMaxPool(true);
 
     return res.json({
       success: true,
-      message: `Key #${keyIndex} successfully updated and activated`,
-      keyIndex,
+      message: `Key #${numericIndex} successfully updated and activated`,
+      keyIndex: numericIndex,
       prefix: cleanKey.slice(0, 12) + '••••••••',
     });
   } catch (err: any) {
@@ -1012,47 +1026,46 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
   }
 });
 
-// POST /api/admin/providers/scalemax/promote-credit - Promote a slot's key to active Credit Key (Slot #3)
-router.post('/providers/scalemax/promote-credit', async (req: AuthRequest, res: Response) => {
-  const { keyIndex } = req.body;
-  if (keyIndex !== 1 && keyIndex !== 2) {
-    return res.status(400).json({ error: { message: 'keyIndex must be 1 or 2' } });
+// POST /api/admin/providers/scalemax/remove-key - Remove a single ScaleMax key slot
+router.post('/providers/scalemax/remove-key', async (req: AuthRequest, res: Response) => {
+  const numericIndex = Number(req.body?.keyIndex);
+  if (!numericIndex || numericIndex < 1) {
+    return res.status(400).json({ error: { message: 'Valid keyIndex is required' } });
   }
   try {
     const scalemaxProvider = await prisma.vendorProvider.findFirst({
       where: {
-        OR: [
-          { slug: 'scalemax' },
-          { name: { contains: 'scalemax', mode: 'insensitive' } },
-        ],
+        OR: [{ slug: 'scalemax' }, { name: { contains: 'scalemax', mode: 'insensitive' } }],
       },
     });
     if (!scalemaxProvider) {
       return res.status(404).json({ error: { message: 'ScaleMax vendor provider not found' } });
     }
-    const sourceEncrypted =
-      keyIndex === 1
-        ? scalemaxProvider.tokenApiKeyEncrypted
-        : (scalemaxProvider as any).localTokenApiKeyEncrypted;
-    if (!sourceEncrypted) {
-      return res.status(400).json({ error: { message: `Slot #${keyIndex} has no stored key` } });
+
+    if (numericIndex === 1) {
+      await prisma.vendorProvider.update({ where: { id: scalemaxProvider.id }, data: { tokenApiKeyEncrypted: '' } });
+      delete process.env.SCALEMAX_TOKEN_API_KEY;
+      delete process.env.SCALEMAX_TOKEN_MASTER_API_KEY;
+    } else if (numericIndex === 2) {
+      await prisma.vendorProvider.update({ where: { id: scalemaxProvider.id }, data: { localTokenApiKeyEncrypted: '' } });
+      delete process.env.SCALEMAX_LOCAL_TOKEN_API_KEY;
+    } else if (numericIndex === 3) {
+      await prisma.vendorProvider.update({ where: { id: scalemaxProvider.id }, data: { creditApiKeyEncrypted: '', masterApiKeyEncrypted: '' } });
+      delete process.env.SCALEMAX_CREDIT_API_KEY;
+      delete process.env.SCALEMAX_MASTER_API_KEY;
+    } else {
+      const extra = await getExtraScaleMaxKeysEncrypted();
+      const extraIdx = numericIndex - 4;
+      if (extraIdx >= 0 && extraIdx < extra.length) {
+        extra.splice(extraIdx, 1);
+        await saveExtraScaleMaxKeysEncrypted(extra);
+      }
     }
-    const decrypted = decryptText(sourceEncrypted);
-    await prisma.vendorProvider.update({
-      where: { id: scalemaxProvider.id },
-      data: {
-        creditApiKeyEncrypted: sourceEncrypted,
-        masterApiKeyEncrypted: sourceEncrypted,
-      },
-    });
-    process.env.SCALEMAX_CREDIT_API_KEY = decrypted;
-    process.env.SCALEMAX_MASTER_API_KEY = decrypted;
-    return res.json({
-      success: true,
-      message: `Slot #${keyIndex} key promoted as active Credit Key (Slot #3).`,
-    });
+
+    await refreshScaleMaxPool(true);
+    return res.json({ success: true, message: `Key #${numericIndex} removed from ScaleMax pool.` });
   } catch (err: any) {
-    return res.status(500).json({ error: { message: err.message || 'Failed to promote credit key' } });
+    return res.status(500).json({ error: { message: err.message || 'Failed to remove key' } });
   }
 });
 
@@ -1086,6 +1099,9 @@ router.post('/providers/scalemax/clear-keys', async (_req: AuthRequest, res: Res
     delete process.env.SCALEMAX_TOKEN_API_KEY;
     delete process.env.SCALEMAX_TOKEN_MASTER_API_KEY;
     delete process.env.SCALEMAX_LOCAL_TOKEN_API_KEY;
+
+    await saveExtraScaleMaxKeysEncrypted([]);
+    await refreshScaleMaxPool(true);
 
     return res.json({
       success: true,
@@ -3626,45 +3642,35 @@ async function probeScaleMaxKeySummary(encryptedKey?: string | null): Promise<{
 
 router.get('/keys/issuance-capabilities', async (_req: AuthRequest, res: Response) => {
   try {
-    const [scalemax, opusMax] = await Promise.all([
+    const [scalemax, opusMax, pool] = await Promise.all([
       prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } }),
       prisma.vendorProvider.findFirst({ where: { OR: [{ slug: 'opus_max' }, { name: { contains: 'Opus', mode: 'insensitive' } }] } }),
+      refreshScaleMaxPool(true),
     ]);
 
-    const [creditProbe, slot1Probe, slot2Probe] = scalemax
-      ? await Promise.all([
-          probeScaleMaxKeySummary(scalemax.creditApiKeyEncrypted),
-          probeScaleMaxKeySummary(scalemax.tokenApiKeyEncrypted),
-          probeScaleMaxKeySummary(scalemax.tokenApiKey2Encrypted),
-        ])
-      : [
-          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
-          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
-          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
-        ];
-
-    const creditReady = Boolean(scalemax && scalemax.status !== 'disabled' && creditProbe.valid && creditProbe.mode === 'credit' && creditProbe.balanceUsd > 0.01);
+    const creditEntries = pool.filter((e) => e.mode === 'credit' && e.status === 'active');
+    const totalCreditBalanceUsd = creditEntries.reduce((sum, e) => sum + (e.balanceUsd || 0), 0);
+    const creditReady = Boolean(scalemax && scalemax.status !== 'disabled' && creditEntries.some((e) => e.balanceUsd > 0.01));
     const creditReason = !scalemax
       ? 'ScaleMax provider is not configured.'
-      : !creditProbe.configured
-      ? 'No ScaleMax Credit master key configured (Slot #3).'
-      : !creditProbe.valid
-      ? 'ScaleMax Credit master key failed upstream check.'
-      : creditProbe.mode !== 'credit'
-      ? 'Active Credit slot holds a Token key, not a Credit key.'
-      : creditProbe.balanceUsd <= 0.01
-      ? `ScaleMax Credit master key has $${creditProbe.balanceUsd.toFixed(2)} remaining. Top up with vendor first.`
+      : creditEntries.length === 0
+      ? 'No ScaleMax Credit master key configured.'
+      : !creditReady
+      ? `All ScaleMax Credit master keys have $${totalCreditBalanceUsd.toFixed(2)} remaining. Top up with vendor first.`
       : null;
 
-    const fundedTokenSlot = [slot1Probe, slot2Probe].find((p) => p.valid && p.mode === 'token' && p.balanceUsd > 0.01);
-    const anyTokenConfigured = [slot1Probe, slot2Probe].some((p) => p.configured && p.mode === 'token');
-    const tokenReady = Boolean(scalemax && scalemax.status !== 'disabled' && fundedTokenSlot);
-    const tokenBalanceUsd = fundedTokenSlot?.balanceUsd ?? 0;
+    const tokenEntries = pool.filter((e) => e.mode === 'token' && e.status === 'active');
+    const totalTokenBalanceUsd = tokenEntries.reduce((sum, e) => sum + (e.balanceUsd || 0), 0);
+    const tokenReady = Boolean(
+      scalemax &&
+      scalemax.status !== 'disabled' &&
+      tokenEntries.some((e) => (e.tokensRemaining ?? 0) > 0 || e.balanceUsd > 0.01)
+    );
     const tokenReason = !scalemax
       ? 'ScaleMax provider is not configured.'
-      : !anyTokenConfigured
-      ? 'No ScaleMax Token master key configured (Slots #1/#2).'
-      : !fundedTokenSlot
+      : tokenEntries.length === 0
+      ? 'No ScaleMax Token master key configured.'
+      : !tokenReady
       ? 'ScaleMax Token master key has $0.00 remaining. Top up with vendor before issuing Token keys.'
       : null;
 
@@ -3684,7 +3690,7 @@ router.get('/keys/issuance-capabilities', async (_req: AuthRequest, res: Respons
           ready: creditReady,
           providerId: scalemax?.id || null,
           providerName: 'ScaleMax',
-          availableBalanceUsd: Number(creditProbe.balanceUsd.toFixed(2)),
+          availableBalanceUsd: Number(totalCreditBalanceUsd.toFixed(2)),
           reason: creditReason,
           supportedFamilies: ['all', 'claude', 'openai', 'local'],
         },
@@ -3692,7 +3698,7 @@ router.get('/keys/issuance-capabilities', async (_req: AuthRequest, res: Respons
           ready: tokenReady,
           providerId: scalemax?.id || null,
           providerName: 'ScaleMax',
-          availableBalanceUsd: Number(tokenBalanceUsd.toFixed(2)),
+          availableBalanceUsd: Number(totalTokenBalanceUsd.toFixed(2)),
           reason: tokenReason,
           supportedFamilies: ['all', 'claude', 'openai', 'local'],
         },
@@ -3747,30 +3753,27 @@ router.post('/keys', async (req: AuthRequest, res: Response) => {
     }
 
     if (finalBillingType === 'credit') {
-      const scalemax = await prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } });
-      const creditProbe = await probeScaleMaxKeySummary(scalemax?.creditApiKeyEncrypted);
-      if (!creditProbe.configured || !creditProbe.valid || creditProbe.mode !== 'credit') {
+      const pool = await refreshScaleMaxPool(true);
+      const creditEntries = pool.filter((e) => e.mode === 'credit' && e.status === 'active');
+      const totalCreditUsd = creditEntries.reduce((sum, e) => sum + (e.balanceUsd || 0), 0);
+      if (creditEntries.length === 0) {
         return res.status(400).json({
           error: { message: 'Cannot issue Credit key: no active ScaleMax Credit master key is configured.' },
         });
       }
-      if (creditProbe.balanceUsd <= 0.01) {
+      if (totalCreditUsd <= 0.01) {
         return res.status(400).json({
-          error: { message: `Cannot issue Credit key: ScaleMax Credit master key has $${creditProbe.balanceUsd.toFixed(2)} remaining. Top up with vendor first.` },
+          error: { message: `Cannot issue Credit key: ScaleMax Credit master keys have $${totalCreditUsd.toFixed(2)} remaining. Top up with vendor first.` },
         });
       }
-      if (initialCreditBalance > creditProbe.balanceUsd) {
+      if (initialCreditBalance > totalCreditUsd) {
         return res.status(400).json({
-          error: { message: `Cannot issue $${initialCreditBalance.toFixed(2)} Credit key: only $${creditProbe.balanceUsd.toFixed(2)} remaining on ScaleMax Credit master key.` },
+          error: { message: `Cannot issue $${initialCreditBalance.toFixed(2)} Credit key: only $${totalCreditUsd.toFixed(2)} remaining across ScaleMax Credit master keys.` },
         });
       }
     } else if (finalBillingType === 'token') {
-      const scalemax = await prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } });
-      const [s1, s2] = await Promise.all([
-        probeScaleMaxKeySummary(scalemax?.tokenApiKeyEncrypted),
-        probeScaleMaxKeySummary(scalemax?.tokenApiKey2Encrypted),
-      ]);
-      const fundedToken = [s1, s2].find((p) => p.valid && p.mode === 'token' && p.balanceUsd > 0.01);
+      const pool = await refreshScaleMaxPool(true);
+      const fundedToken = pool.find((e) => e.mode === 'token' && e.status === 'active' && ((e.tokensRemaining ?? 0) > 0 || e.balanceUsd > 0.01));
       if (!fundedToken) {
         return res.status(400).json({
           error: { message: 'Cannot issue Token Pack key: no funded ScaleMax Token master key available ($0.00 remaining).' },

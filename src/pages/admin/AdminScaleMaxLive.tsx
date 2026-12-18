@@ -17,6 +17,7 @@ import {
   X,
   Check,
   Trash2,
+  Plus,
 } from 'lucide-react';
 import { adminFetch } from '../../utils/api';
 
@@ -97,7 +98,7 @@ export const AdminScaleMaxLive: React.FC = () => {
   } | null>(null);
   const [savingKey, setSavingKey] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
-  const [promotingCredit, setPromotingCredit] = useState(false);
+  const [removingKeyIndex, setRemovingKeyIndex] = useState<number | null>(null);
 
   const fetchLiveStatus = async (silent = false) => {
     if (!silent) setIsRefreshing(true);
@@ -204,24 +205,42 @@ export const AdminScaleMaxLive: React.FC = () => {
     }
   };
 
-  const handlePromoteCredit = async (keyIndex: number) => {
-    setPromotingCredit(true);
+  const handleRemoveSingleKey = async (keyIndex: number) => {
+    if (!window.confirm(`Remove Key #${keyIndex} from the active ScaleMax pool?`)) return;
+    setRemovingKeyIndex(keyIndex);
     try {
-      const res = await adminFetch('/api/admin/providers/scalemax/promote-credit', {
+      const res = await adminFetch('/api/admin/providers/scalemax/remove-key', {
         method: 'POST',
         body: JSON.stringify({ keyIndex }),
       });
       if (res.ok) {
+        if (selectedKeyIndex === keyIndex) setSelectedKeyIndex(null);
         await fetchLiveStatus(false);
       } else {
         const err = await res.json().catch(() => ({}));
-        alert(err.error?.message || 'Failed to promote credit key');
+        alert(err.error?.message || 'Failed to remove key');
       }
     } catch (err: any) {
       alert(err.message || 'Network error');
     } finally {
-      setPromotingCredit(false);
+      setRemovingKeyIndex(null);
     }
+  };
+
+  const handleOpenAddKeyModal = () => {
+    handleOpenUpdateModal({
+      keyIndex: 'new' as any,
+      role: 'New ScaleMax Key',
+      shortRole: 'New Key',
+      description: 'Add an additional ScaleMax master key to the always-active pool.',
+      keyPrefix: 'Not Configured',
+      status: 'UNCONFIGURED',
+      latencyMs: 0,
+      targetModels: 'Auto-detected on entry',
+      endpoint: 'https://api.scalemax.pro/v1',
+      modelsCount: 0,
+      models: [],
+    });
   };
 
   const handleTestInference = async () => {
@@ -344,6 +363,16 @@ export const AdminScaleMaxLive: React.FC = () => {
               {autoRefreshSecs === 0 ? 'Resume' : 'Pause'}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleOpenAddKeyModal}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#6D28D9] text-xs font-semibold transition-colors cursor-pointer"
+            title="Add another ScaleMax master key"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Key</span>
+          </button>
 
           <button
             type="button"
@@ -537,18 +566,7 @@ export const AdminScaleMaxLive: React.FC = () => {
               <p className="text-xs text-zinc-500 mt-0.5">{selectedKey.description}</p>
             </div>
 
-            <div className="flex items-center gap-2">
-              {selectedKey.keyIndex !== 3 && selectedKey.mode === 'credit' && (
-                <button
-                  type="button"
-                  disabled={promotingCredit}
-                  onClick={() => handlePromoteCredit(selectedKey.keyIndex)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
-                >
-                  <DollarSign className="w-3.5 h-3.5" />
-                  <span>{promotingCredit ? 'Activating...' : 'Use as Active Credit Key'}</span>
-                </button>
-              )}
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => handleOpenUpdateModal(selectedKey)}
@@ -557,6 +575,17 @@ export const AdminScaleMaxLive: React.FC = () => {
                 <Key className="w-3.5 h-3.5" />
                 <span>{selectedKey.status === 'UNCONFIGURED' ? 'Enter Key' : 'Update Key'}</span>
               </button>
+              {selectedKey.status !== 'UNCONFIGURED' && (
+                <button
+                  type="button"
+                  disabled={removingKeyIndex === selectedKey.keyIndex}
+                  onClick={() => handleRemoveSingleKey(selectedKey.keyIndex)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{removingKeyIndex === selectedKey.keyIndex ? 'Removing...' : 'Remove Key'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedKeyIndex(null)}

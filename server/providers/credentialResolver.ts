@@ -46,6 +46,7 @@ export function isClaudeOrOpenAIModelFamily(model?: string): boolean {
 }
 
 import { decryptText, isEncrypted } from '../crypto';
+import { selectFromScaleMaxPoolSync } from './scaleMaxPool';
 
 export interface ResolvedCredentialResult {
   apiKey: string;
@@ -129,6 +130,20 @@ export function resolveProviderCredential(
   // ---------------------------------------------------------------------------
   if (isScaleMaxProvider(vendor)) {
     const billingType = determineCustomerBillingType(keyRecord);
+
+    // Automatic multi-key pool routing: ALL entered ScaleMax keys stay active simultaneously,
+    // and requests route automatically to the matching funded master key for the model & billing type.
+    const poolMatch = selectFromScaleMaxPoolSync(billingType, targetModel);
+    if (poolMatch && poolMatch.rawKey) {
+      return {
+        success: true,
+        credential: {
+          apiKey: poolMatch.rawKey,
+          keySource: billingType,
+          billingType,
+        },
+      };
+    }
 
     if (billingType === 'token') {
       const isLocal = isLocalModelFamily(targetModel);

@@ -37,6 +37,7 @@ const ScrollToHash: React.FC = () => {
 import { SiteHeader } from './components/SiteHeader';
 import { AxHero } from './components/homepage/AxHero';
 import { AxModelMarquee } from './components/homepage/AxModelMarquee';
+import { AxFrontierShowcase } from './components/homepage/AxFrontierShowcase';
 import { AxPlanCategories } from './components/homepage/AxPlanCategories';
 import { AxHowItWorks } from './components/homepage/AxHowItWorks';
 import { AxFaqSection } from './components/homepage/AxFaqSection';
@@ -225,6 +226,7 @@ export const LandingPage: React.FC = () => {
       <main id="main-content">
         <AxHero />
         <AxModelMarquee />
+        <AxFrontierShowcase />
         <AxPlanCategories />
         <AxHowItWorks />
         <AxFaqSection />

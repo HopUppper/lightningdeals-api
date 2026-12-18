@@ -103,6 +103,15 @@ checkoutRouter.get('/provider-health', async (req: Request, res: Response) => {
 
 // 4. POST /api/checkout/create-order — Create Internal Order & Gateway Order (With Coupon Support)
 checkoutRouter.post('/create-order', authenticateJwt, async (req: AuthRequest, res: Response) => {
+  if (process.env.PAYMENT_MAINTENANCE_MODE !== 'false') {
+    return res.status(503).json({
+      error: {
+        type: 'payment_maintenance',
+        message: 'Our online payment system is currently under maintenance. Please contact us on WhatsApp (+91 76959 56938) for instant activation.',
+      },
+    });
+  }
+
   const { planId, couponCode, redeemCredits, billingPeriod } = req.body;
 
   if (!planId || typeof planId !== 'string') {

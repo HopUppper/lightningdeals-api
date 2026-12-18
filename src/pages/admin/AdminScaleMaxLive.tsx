@@ -97,6 +97,7 @@ export const AdminScaleMaxLive: React.FC = () => {
   } | null>(null);
   const [savingKey, setSavingKey] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [promotingCredit, setPromotingCredit] = useState(false);
 
   const fetchLiveStatus = async (silent = false) => {
     if (!silent) setIsRefreshing(true);
@@ -200,6 +201,26 @@ export const AdminScaleMaxLive: React.FC = () => {
       console.error('Failed to clear ScaleMax keys:', err);
     } finally {
       setClearingKeys(false);
+    }
+  };
+
+  const handlePromoteCredit = async (keyIndex: number) => {
+    setPromotingCredit(true);
+    try {
+      const res = await adminFetch('/api/admin/providers/scalemax/promote-credit', {
+        method: 'POST',
+        body: JSON.stringify({ keyIndex }),
+      });
+      if (res.ok) {
+        await fetchLiveStatus(false);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error?.message || 'Failed to promote credit key');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Network error');
+    } finally {
+      setPromotingCredit(false);
     }
   };
 
@@ -517,6 +538,17 @@ export const AdminScaleMaxLive: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2">
+              {selectedKey.keyIndex !== 3 && selectedKey.mode === 'credit' && (
+                <button
+                  type="button"
+                  disabled={promotingCredit}
+                  onClick={() => handlePromoteCredit(selectedKey.keyIndex)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  <DollarSign className="w-3.5 h-3.5" />
+                  <span>{promotingCredit ? 'Activating...' : 'Use as Active Credit Key'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleOpenUpdateModal(selectedKey)}

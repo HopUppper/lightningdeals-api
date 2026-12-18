@@ -950,17 +950,43 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
     const encrypted = encryptText(cleanKey);
     const updateData: any = {};
 
+    // Probe ScaleMax /v1/usage to auto-detect whether this key is credit or token mode
+    let detectedMode: string | null = null;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const usageProbe = await fetch('https://api.scalemax.pro/v1/usage', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + cleanKey, 'User-Agent': 'LightningAPI-Admin/1.0' },
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (usageProbe.ok) {
+        const uData: any = await usageProbe.json();
+        detectedMode = (uData?.key?.mode || '').toLowerCase() || null;
+      }
+    } catch {}
+
     if (keyIndex === 1) {
-      // Key #1: Claude & OpenAI Frontier Key (Token Key)
       updateData.tokenApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_TOKEN_API_KEY = cleanKey;
       process.env.SCALEMAX_TOKEN_MASTER_API_KEY = cleanKey;
+      if (detectedMode === 'credit' && !scalemaxProvider.creditApiKeyEncrypted) {
+        updateData.creditApiKeyEncrypted = encrypted;
+        updateData.masterApiKeyEncrypted = encrypted;
+        process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
+        process.env.SCALEMAX_MASTER_API_KEY = cleanKey;
+      }
     } else if (keyIndex === 2) {
-      // Key #2: Local & Open-Weights Models Key (Local Token Key)
       updateData.localTokenApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_LOCAL_TOKEN_API_KEY = cleanKey;
+      if (detectedMode === 'credit' && !scalemaxProvider.creditApiKeyEncrypted) {
+        updateData.creditApiKeyEncrypted = encrypted;
+        updateData.masterApiKeyEncrypted = encrypted;
+        process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
+        process.env.SCALEMAX_MASTER_API_KEY = cleanKey;
+      }
     } else if (keyIndex === 3) {
-      // Key #3: Universal / Credit Master Key
       updateData.creditApiKeyEncrypted = encrypted;
       updateData.masterApiKeyEncrypted = encrypted;
       process.env.SCALEMAX_CREDIT_API_KEY = cleanKey;
@@ -983,6 +1009,50 @@ router.post('/providers/scalemax/update-key', async (req: AuthRequest, res: Resp
   } catch (err: any) {
     console.error('Failed to update ScaleMax key:', err);
     return res.status(500).json({ error: { message: err.message || 'Database update failed' } });
+  }
+});
+
+// POST /api/admin/providers/scalemax/promote-credit - Promote a slot's key to active Credit Key (Slot #3)
+router.post('/providers/scalemax/promote-credit', async (req: AuthRequest, res: Response) => {
+  const { keyIndex } = req.body;
+  if (keyIndex !== 1 && keyIndex !== 2) {
+    return res.status(400).json({ error: { message: 'keyIndex must be 1 or 2' } });
+  }
+  try {
+    const scalemaxProvider = await prisma.vendorProvider.findFirst({
+      where: {
+        OR: [
+          { slug: 'scalemax' },
+          { name: { contains: 'scalemax', mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (!scalemaxProvider) {
+      return res.status(404).json({ error: { message: 'ScaleMax vendor provider not found' } });
+    }
+    const sourceEncrypted =
+      keyIndex === 1
+        ? scalemaxProvider.tokenApiKeyEncrypted
+        : (scalemaxProvider as any).localTokenApiKeyEncrypted;
+    if (!sourceEncrypted) {
+      return res.status(400).json({ error: { message: `Slot #${keyIndex} has no stored key` } });
+    }
+    const decrypted = decryptText(sourceEncrypted);
+    await prisma.vendorProvider.update({
+      where: { id: scalemaxProvider.id },
+      data: {
+        creditApiKeyEncrypted: sourceEncrypted,
+        masterApiKeyEncrypted: sourceEncrypted,
+      },
+    });
+    process.env.SCALEMAX_CREDIT_API_KEY = decrypted;
+    process.env.SCALEMAX_MASTER_API_KEY = decrypted;
+    return res.json({
+      success: true,
+      message: `Slot #${keyIndex} key promoted as active Credit Key (Slot #3).`,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: { message: err.message || 'Failed to promote credit key' } });
   }
 });
 

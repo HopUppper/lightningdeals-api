@@ -5,6 +5,7 @@ import { recordAuditEvent } from '../auditLogger';
 import { dispatchNotification } from '../notifications';
 import { WhatsAppClient } from '../whatsapp/whatsappClient';
 import { AutomationEngine } from './jobs';
+import { mapToUpstreamModel } from '../gateway';
 
 export interface AlertItem {
   id: string;
@@ -250,6 +251,7 @@ export async function runGatewayCanary(): Promise<CanaryResult> {
       return latestCanary;
     }
 
+    const upstreamModel = mapToUpstreamModel(model);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     const targetUrl = baseUrl.endsWith('/messages') ? baseUrl : `${baseUrl}/messages`;
@@ -261,7 +263,7 @@ export async function runGatewayCanary(): Promise<CanaryResult> {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model,
+        model: upstreamModel,
         max_tokens: 16,
         stream: false,
         messages: [{ role: 'user', content: 'Reply with OK only.' }],

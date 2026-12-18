@@ -25,6 +25,7 @@ import { isLocalModelFamily, isClaudeOrOpenAIModelFamily } from './providers/cre
 import { refreshScaleMaxPool, getExtraScaleMaxKeysEncrypted, saveExtraScaleMaxKeysEncrypted } from './providers/scaleMaxPool';
 import { InventoryService } from './inventory/inventoryService';
 import { AutomationEngine } from './automation/jobs';
+import { getOperationsSnapshot, runMasterKeyHealthWatch, runGatewayCanary, runCustomerQuotaAlerts, saveOperationsConfig } from './automation/operationsMonitor';
 import { activateOrRenewSubscription } from './subscriptions/subscriptionEngine';
 import { executeModelSync } from './models/modelSyncService';
 import { getAllCircuitBreakers, tripCircuitBreaker, resetCircuitBreaker } from './infrastructure/circuitBreaker';
@@ -5256,7 +5257,48 @@ router.get('/tickets/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ error: { message: 'Support ticket not found.' } });
     }
 
-    res.json(ticket);
+    const [customerKeys, recentRequests] = await Promise.all([
+      prisma.apiKey.findMany({
+        where: { userId: ticket.userId },
+        select: {
+          id: true,
+          name: true,
+          billingType: true,
+          status: true,
+          remainingUsd: true,
+          allocatedUsd: true,
+          totalTokens: true,
+          usedTokens: true,
+          expiresAt: true,
+          allowedModels: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
+      prisma.apiRequest.findMany({
+        where: { userId: ticket.userId },
+        select: {
+          id: true,
+          model: true,
+          statusCode: true,
+          errorCode: true,
+          errorMessage: true,
+          latencyMs: true,
+          streaming: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
+    ]);
+
+    res.json({
+      ...ticket,
+      telemetry: {
+        keys: customerKeys,
+        recentRequests,
+      },
+    });
   } catch (err: any) {
     res.status(500).json({ error: { message: err.message } });
   }
@@ -7525,6 +7567,49 @@ router.post('/system/wipe-customer-data', async (req: AuthRequest, res: Response
   } catch (err: any) {
     console.error('[WIPE CUSTOMER DATA ERROR]', err);
     res.status(500).json({ error: { message: err.message || 'Failed to wipe customer data' } });
+  }
+});
+
+// GET /api/admin/automation/status - Operations monitor, canary, alerts & 24h digest
+router.get('/automation/status', async (_req: Request, res: Response) => {
+  try {
+    const snapshot = await getOperationsSnapshot();
+    res.json(snapshot);
+  } catch (err: any) {
+    res.status(500).json({ error: { message: err.message || 'Failed to load automation status' } });
+  }
+});
+
+// POST /api/admin/automation/run-now - Trigger watcher, canary, quota alerts & lifecycle jobs on demand
+router.post('/automation/run-now', async (_req: Request, res: Response) => {
+  try {
+    const [watch, canary, quotaAlerts, lifecycle] = await Promise.all([
+      runMasterKeyHealthWatch(),
+      runGatewayCanary(),
+      runCustomerQuotaAlerts(),
+      AutomationEngine.runAllJobs(),
+    ]);
+    const snapshot = await getOperationsSnapshot();
+    res.json({ success: true, watch, canary, quotaAlerts, lifecycle, snapshot });
+  } catch (err: any) {
+    res.status(500).json({ error: { message: err.message || 'Failed to run automation checks' } });
+  }
+});
+
+// POST /api/admin/automation/config - Save admin alert & automation preferences
+router.post('/automation/config', async (req: Request, res: Response) => {
+  try {
+    const updated = await saveOperationsConfig({
+      adminAlertWhatsapp: typeof req.body?.adminAlertWhatsapp === 'string' ? req.body.adminAlertWhatsapp.trim() : undefined,
+      adminAlertWebhookUrl: typeof req.body?.adminAlertWebhookUrl === 'string' ? req.body.adminAlertWebhookUrl.trim() : undefined,
+      lowBalanceThresholdUsd: req.body?.lowBalanceThresholdUsd !== undefined ? Number(req.body.lowBalanceThresholdUsd) : undefined,
+      autoCanaryEnabled: typeof req.body?.autoCanaryEnabled === 'boolean' ? req.body.autoCanaryEnabled : undefined,
+      dailyDigestEnabled: typeof req.body?.dailyDigestEnabled === 'boolean' ? req.body.dailyDigestEnabled : undefined,
+      digestHourUtc: req.body?.digestHourUtc !== undefined ? Number(req.body.digestHourUtc) : undefined,
+    });
+    res.json({ success: true, config: updated });
+  } catch (err: any) {
+    res.status(500).json({ error: { message: err.message || 'Failed to save automation config' } });
   }
 });
 

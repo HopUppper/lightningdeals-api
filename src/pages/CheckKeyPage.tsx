@@ -15,6 +15,8 @@ import {
   Copy,
   Check,
   Layers,
+  Zap,
+  Activity,
 } from 'lucide-react';
 import { SiteHeader } from '../components/SiteHeader';
 import { SiteFooter } from '../components/SiteFooter';
@@ -118,6 +120,39 @@ export const CheckKeyPage: React.FC = () => {
   const [copiedModel, setCopiedModel] = useState<string | null>(null);
   const [isGridExpanded, setIsGridExpanded] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [diagLoading, setDiagLoading] = useState(false);
+  const [diagResult, setDiagResult] = useState<{
+    ok: boolean;
+    statusCode?: number;
+    latencyMs?: number;
+    modelTested?: string;
+    textPreview?: string;
+    diagnosis?: string;
+    fixHint?: string;
+  } | null>(null);
+
+  const handleRunLiveDiagnose = async () => {
+    const keyToUse = keyInput.trim();
+    if (!keyToUse) return;
+    setDiagLoading(true);
+    setDiagResult(null);
+    try {
+      const modelToTest = selectedModelId || (result?.allowedModels && result.allowedModels !== 'all' && result.allowedModels !== '*'
+        ? String(result.allowedModels).split(',')[0].trim()
+        : 'claude-sonnet-5.5');
+      const res = await fetch('/api/key-diagnose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: keyToUse, model: modelToTest }),
+      });
+      const data = await res.json();
+      setDiagResult(data);
+    } catch {
+      setDiagResult({ ok: false, diagnosis: 'Network error running live key test.', fixHint: 'Check your connection and retry.' });
+    } finally {
+      setDiagLoading(false);
+    }
+  };
 
   const handleCheckKey = async (e?: React.FormEvent, keyOverride?: string) => {
     if (e) e.preventDefault();
@@ -127,6 +162,7 @@ export const CheckKeyPage: React.FC = () => {
     setLoading(true);
     setError(null);
     setResult(null);
+    setDiagResult(null);
 
     try {
       const res = await fetch(`/api/key-status?key=${encodeURIComponent(keyToUse)}`);
@@ -389,6 +425,40 @@ export const CheckKeyPage: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-6">
+                {/* Live End-to-End Key Diagnostic */}
+                <div className="p-4 rounded-xl border border-[#e7e5e4] bg-[#fafaf9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-[#6d28d9]" />
+                      <span className="text-xs font-bold text-[#1c1917]">Live Gateway Key Diagnostic</span>
+                    </div>
+                    <p className="text-[11px] text-[#78716c]">
+                      Runs a tiny 1-word test call to verify your key authenticates and streams output end-to-end.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRunLiveDiagnose}
+                    disabled={diagLoading}
+                    className="px-4 py-2 rounded-lg bg-[#1c1917] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>{diagLoading ? 'Testing...' : 'Run Live Key Test'}</span>
+                  </button>
+                </div>
+                {diagResult && (
+                  <div className={`p-4 rounded-xl border text-xs space-y-1 ${diagResult.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                      <span>{diagResult.ok ? 'Live Test Passed' : 'Live Test Failed'} ({diagResult.modelTested || 'claude-sonnet-5.5'})</span>
+                      {diagResult.latencyMs !== undefined && (
+                        <span className="font-mono text-[11px]">{diagResult.latencyMs}ms · HTTP {diagResult.statusCode}</span>
+                      )}
+                    </div>
+                    <p>{diagResult.diagnosis}{diagResult.textPreview ? ` Output: "${diagResult.textPreview}"` : ''}</p>
+                    {diagResult.fixHint && <p className="text-[11px] opacity-85">Tip: {diagResult.fixHint}</p>}
+                  </div>
+                )}
+
                 {/* Attention Required Banner */}
                 {result.exactFailureReason && (
                   <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">

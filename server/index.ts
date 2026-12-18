@@ -21,6 +21,7 @@ import { globalErrorHandler, NotFoundError } from './errors';
 import { recordPageview, handleAnalyticsBeacon } from './analyticsTracker';
 import { startModelSyncScheduler, executeModelSync, getModelSyncStatus } from './models/modelSyncService';
 import { sweepExpiredSubscriptionCycles } from './subscriptions/quotaReconciliationService';
+import { startOperationsMonitor } from './automation/operationsMonitor';
 
 // 0. In-Memory Micro-Cache for High-Traffic Public Endpoints
 interface CacheItem<T> {
@@ -235,6 +236,71 @@ import { keyCheckLimiter } from './rateLimit';
 
 // 3. Public System & Key Status Tools
 app.get('/api/key-status', keyCheckLimiter, handleCheckKeyStatus);
+app.post('/api/key-diagnose', keyCheckLimiter, async (req, res) => {
+  const startedAt = Date.now();
+  const rawKey = String(req.body?.apiKey || req.headers['x-api-key'] || '').trim();
+  const requestedModel = String(req.body?.model || 'claude-sonnet-5.5').trim();
+  if (!rawKey) {
+    return res.status(400).json({ ok: false, diagnosis: 'Missing API key.', fixHint: 'Paste your sk_live_... key to run diagnostics.' });
+  }
+  const isOpenAi = requestedModel.toLowerCase().includes('gpt') || requestedModel.toLowerCase().includes('codex') || requestedModel.toLowerCase().startsWith('o');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    const url = `http://127.0.0.1:${PORT}${isOpenAi ? '/v1/chat/completions' : '/v1/messages'}`;
+    const probeRes = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(isOpenAi ? { Authorization: `Bearer ${rawKey}` } : { 'x-api-key': rawKey, 'anthropic-version': '2023-06-01' }),
+      },
+      body: JSON.stringify({
+        model: requestedModel,
+        max_tokens: 24,
+        stream: false,
+        messages: [{ role: 'user', content: 'Reply with OK only.' }],
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    const latencyMs = Date.now() - startedAt;
+    const bodyText = await probeRes.text();
+    let parsed: any = {};
+    try { parsed = JSON.parse(bodyText); } catch {}
+    if (!probeRes.ok) {
+      const errMsg = parsed?.error?.message || `HTTP ${probeRes.status}`;
+      let fixHint = 'Check your plan validity and allowed models in the dashboard.';
+      if (probeRes.status === 401) fixHint = 'API key is invalid or revoked. Verify you copied the full sk_live_ key.';
+      else if (probeRes.status === 402 || errMsg.toLowerCase().includes('exhausted') || errMsg.toLowerCase().includes('balance')) fixHint = 'Your key balance or token quota is exhausted. Top up or purchase a new plan.';
+      else if (probeRes.status === 429) fixHint = 'Rate limit or 5-hour rolling window reached. Wait for reset or reduce request frequency.';
+      else if (probeRes.status === 403) fixHint = 'This key does not include access to the selected model family.';
+      return res.status(200).json({ ok: false, statusCode: probeRes.status, latencyMs, modelTested: requestedModel, textPreview: '', diagnosis: errMsg, fixHint });
+    }
+    const textPreview = isOpenAi
+      ? String(parsed?.choices?.[0]?.message?.content || '').trim()
+      : (Array.isArray(parsed?.content) ? parsed.content.filter((b: any) => b?.type === 'text').map((b: any) => b.text).join('').trim() : '');
+    const ok = textPreview.length > 0;
+    return res.json({
+      ok,
+      statusCode: probeRes.status,
+      latencyMs,
+      modelTested: requestedModel,
+      textPreview: textPreview.slice(0, 80),
+      diagnosis: ok ? 'Gateway & model output verified healthy.' : 'HTTP 200 received but response text was empty.',
+      fixHint: ok ? 'Your key is ready for Claude Code, Cursor, OpenCode, and Codex.' : 'Retry or contact support with this diagnostic result.',
+    });
+  } catch (err: any) {
+    return res.status(200).json({
+      ok: false,
+      statusCode: 504,
+      latencyMs: Date.now() - startedAt,
+      modelTested: requestedModel,
+      textPreview: '',
+      diagnosis: err?.message || 'Diagnostic request timed out.',
+      fixHint: 'Upstream took too long to respond. Try again in a few seconds.',
+    });
+  }
+});
 app.post('/api/tools/resolve-error', handleResolveError);
 app.get('/api/system/status', handleSystemStatus);
 app.get('/api/models/sync-status', (_req, res) => {
@@ -508,5 +574,10 @@ app.listen(PORT, () => {
     }, 60 * 1000);
   } catch (err: any) {
     console.error('[QuotaSweeper] Failed to start sweeper interval:', err.message);
+  }
+  try {
+    startOperationsMonitor();
+  } catch (err: any) {
+    console.error('[OpsMonitor] Failed to start operations monitor:', err.message);
   }
 });

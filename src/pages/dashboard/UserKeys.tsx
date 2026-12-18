@@ -64,6 +64,9 @@ export const UserKeys: React.FC = () => {
     rawEvent?: any;
   } | null>(null);
   const [copiedEnvId, setCopiedEnvId] = useState<string | null>(null);
+  const [configGeneratorKey, setConfigGeneratorKey] = useState<ApiKeyItem | null>(null);
+  const [configToolTab, setConfigToolTab] = useState<'claude-code' | 'opencode' | 'cursor' | 'codex' | 'cli'>('claude-code');
+  const [copiedConfigTab, setCopiedConfigTab] = useState(false);
 
   // Create Key Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -509,6 +512,18 @@ export const UserKeys: React.FC = () => {
                             <>
                               <button
                                 type="button"
+                                onClick={() => {
+                                  setConfigGeneratorKey(k);
+                                  setConfigToolTab('claude-code');
+                                  setCopiedConfigTab(false);
+                                }}
+                                className="p-2 rounded-full text-amber-700 hover:bg-amber-50 border border-amber-200 transition-colors cursor-pointer"
+                                title="1-Click Tool Setup (Claude Code, OpenCode, Cursor, Codex)"
+                              >
+                                <Terminal className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={async () => {
                                   try {
                                     const res = await userFetch(`/api/user/keys/${k.id}/reveal`, { method: 'POST' });
@@ -896,6 +911,120 @@ export const UserKeys: React.FC = () => {
         error={selectedSolution?.error || null}
         rawEvent={selectedSolution?.rawEvent || null}
       />
+
+      {/* 1-Click Tool Config Generator Modal */}
+      {configGeneratorKey && (() => {
+        const keyPlaceholder = configGeneratorKey.displayKey.includes('••')
+          ? '<PASTE_YOUR_FULL_SK_LIVE_KEY>'
+          : configGeneratorKey.displayKey;
+        const toolSnippets: Record<'claude-code' | 'opencode' | 'cursor' | 'codex' | 'cli', { title: string; path: string; note: string; code: string }> = {
+          'claude-code': {
+            title: 'Claude Code',
+            path: '~/.claude/settings.json (Windows: %USERPROFILE%\\.claude\\settings.json)',
+            note: 'Clean config with no conflicting "model" override.',
+            code: JSON.stringify({
+              env: {
+                ANTHROPIC_AUTH_TOKEN: keyPlaceholder,
+                ANTHROPIC_BASE_URL: 'https://lightningapi.pro',
+                ANTHROPIC_MODEL: 'claude-sonnet-5.5',
+                ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5.5',
+                CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+              },
+            }, null, 2),
+          },
+          'opencode': {
+            title: 'OpenCode',
+            path: '~/.config/opencode/opencode.json',
+            note: 'Tip: Use Medium effort on long file writes to avoid output token limits.',
+            code: JSON.stringify({
+              $schema: 'https://opencode.ai/config.json',
+              provider: {
+                lightningapi: {
+                  npm: '@ai-sdk/anthropic',
+                  options: {
+                    baseURL: 'https://lightningapi.pro/v1',
+                    apiKey: keyPlaceholder,
+                  },
+                },
+              },
+              model: 'lightningapi/claude-sonnet-5.5',
+            }, null, 2),
+          },
+          'cursor': {
+            title: 'Cursor / VS Code',
+            path: 'Cursor Settings -> Models -> Override OpenAI Base URL',
+            note: 'Use OpenAI-compatible /v1 endpoint.',
+            code: `Base URL: https://lightningapi.pro/v1\nAPI Key:  ${keyPlaceholder}\nModel:    claude-sonnet-5.5`,
+          },
+          'codex': {
+            title: 'Codex CLI',
+            path: '~/.codex/config.toml',
+            note: 'Set LIGHTNING_API_KEY in your shell before running codex.',
+            code: `model_provider = "lightningapi"\nmodel = "gpt-6.1-sol"\nwire_api = "responses"\n\n[model_providers.lightningapi]\nname = "LightningAPI"\nbase_url = "https://lightningapi.pro/v1"\nenv_key = "LIGHTNING_API_KEY"`,
+          },
+          'cli': {
+            title: 'Auto-Setup CLI',
+            path: 'Run in any terminal (auto-detects & fixes conflicting settings)',
+            note: 'Run "npx lightning-deals doctor" anytime to test your connection live.',
+            code: `npx lightning-deals@latest\n\n# Or run live diagnostics:\nnpx lightning-deals@latest doctor`,
+          },
+        };
+        const active = toolSnippets[configToolTab];
+        return (
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl border border-[#ede8e1] max-w-2xl w-full p-6 space-y-4 shadow-xl">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-[#1e1b2e]">1-Click Tool Setup — {configGeneratorKey.name}</h3>
+                  <p className="text-xs text-[#64607d]">Ready-to-paste configuration without conflicting model overrides.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfigGeneratorKey(null)}
+                  className="px-3 py-1 rounded-full border border-[#ede8e1] text-xs font-semibold text-[#64607d] hover:bg-[#faf8f5] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['claude-code', 'opencode', 'cursor', 'codex', 'cli'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => { setConfigToolTab(tab); setCopiedConfigTab(false); }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                      configToolTab === tab ? 'bg-[#6d28d9] text-white' : 'bg-[#faf8f5] text-[#64607d] hover:bg-[#f3efe8]'
+                    }`}
+                  >
+                    {toolSnippets[tab].title}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] text-[#64607d] space-y-0.5">
+                <div className="font-mono text-[#1e1b2e]">{active.path}</div>
+                <div>{active.note}</div>
+              </div>
+              <div className="relative">
+                <pre className="p-4 rounded-2xl bg-[#181622] text-[#f5f3ff] text-xs font-mono overflow-x-auto leading-relaxed">
+                  {active.code}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(active.code);
+                    setCopiedConfigTab(true);
+                    setTimeout(() => setCopiedConfigTab(false), 2000);
+                  }}
+                  className="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedConfigTab ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedConfigTab ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

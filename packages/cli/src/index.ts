@@ -5,6 +5,7 @@ delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
 
 import readline from 'readline';
 import os from 'os';
+import fs from 'fs';
 
 import { validateApiKey, fetchLiveModels, getGatewayUrl, probeModelRouting, KeyStatusResult, KeyModel } from './api.js';
 import {
@@ -219,6 +220,25 @@ async function runDoctor() {
     if (status.availableModels && status.availableModels.length > 0) {
       console.log(`${c.brightGreen}  ✓ Authorized Models${c.reset}   : ${c.white}${status.availableModels.length} models accessible (Default: ${status.defaultModel || 'claude-opus-5.5'})${c.reset}`);
     }
+
+    // Live end-to-end gateway completion probe
+    const probeModel = status.defaultModel || status.availableModels?.[0]?.id || 'claude-sonnet-5.5';
+    try {
+      const diagRes = await fetch(`${gatewayUrl}/api/key-diagnose`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, model: probeModel }),
+      });
+      const diag: any = await diagRes.json().catch(() => ({}));
+      if (diag.ok) {
+        console.log(`${c.brightGreen}  ✓ Live Output Probe${c.reset}   : ${c.brightGreen}PASS${c.reset} ${c.gray}(${diag.latencyMs}ms · ${probeModel} → "${diag.textPreview}")${c.reset}`);
+      } else {
+        console.log(`${c.red}  ✕ Live Output Probe${c.reset}   : ${c.red}FAIL${c.reset} ${c.gray}(${diag.diagnosis || 'No output'})${c.reset}`);
+        if (diag.fixHint) console.log(`    ${c.amber}Tip: ${diag.fixHint}${c.reset}`);
+      }
+    } catch {
+      console.log(`${c.amber}  ! Live Output Probe${c.reset}   : ${c.gray}Skipped (probe endpoint unreachable)${c.reset}`);
+    }
   } else {
     console.log(`${c.red}  ✕ API Key Error${c.reset}       : ${status.error}`);
   }
@@ -233,6 +253,37 @@ async function runDoctor() {
       console.log(`  ${c.amber}[!] ${client.name.padEnd(20)}${c.reset} : ${c.amber}Installed (Ready to Configure)${c.reset}`);
     } else {
       console.log(`  ${c.gray}[- ${client.name.padEnd(20)}] : Not Detected${c.reset}`);
+    }
+
+    // Conflict detection & auto-fix for Claude Code settings.json
+    if (client.id === 'claude-code' && fs.existsSync(client.configPath)) {
+      try {
+        const rawCfg = JSON.parse(fs.readFileSync(client.configPath, 'utf8'));
+        const envCfg = rawCfg.env || {};
+        const conflicts: string[] = [];
+        if (rawCfg.model && envCfg.ANTHROPIC_MODEL && String(rawCfg.model).toLowerCase() !== String(envCfg.ANTHROPIC_MODEL).toLowerCase()) {
+          conflicts.push(`Top-level "model": "${rawCfg.model}" conflicts with env.ANTHROPIC_MODEL: "${envCfg.ANTHROPIC_MODEL}"`);
+        }
+        if (envCfg.ANTHROPIC_AUTH_TOKEN && envCfg.ANTHROPIC_API_KEY) {
+          conflicts.push('Both ANTHROPIC_AUTH_TOKEN and ANTHROPIC_API_KEY are set');
+        }
+        if (envCfg.CLAUDE_CODE_USE_BEDROCK || envCfg.CLAUDE_CODE_USE_VERTEX) {
+          conflicts.push('Bedrock/Vertex override env vars are enabled');
+        }
+        if (conflicts.length > 0) {
+          console.log(`  ${c.yellow}⚠️  Config conflicts detected in ${client.configPath}:${c.reset}`);
+          for (const cf of conflicts) console.log(`     ${c.gray}• ${cf}${c.reset}`);
+          const autoFixArg = process.argv.includes('--fix');
+          const answer = autoFixArg ? 'y' : await askQuestion(`  ${c.amber}Auto-fix these conflicts now? (Y/n): ${c.reset}`);
+          if (!answer || answer.toLowerCase().startsWith('y')) {
+            const targetModel = envCfg.ANTHROPIC_MODEL || status.defaultModel || 'claude-sonnet-5.5';
+            const fixRes = configureClient(client, apiKey, gatewayUrl, targetModel);
+            if (fixRes.success) {
+              console.log(`  ${c.brightGreen}✓ Conflicts resolved and settings.json normalized (${targetModel}).${c.reset}`);
+            }
+          }
+        }
+      } catch {}
     }
   }
 

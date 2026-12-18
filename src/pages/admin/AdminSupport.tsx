@@ -242,8 +242,64 @@ export const AdminSupport: React.FC = () => {
             )}
           </div>
 
+          {/* Auto-Attached Customer Telemetry */}
+          {activeTicket.telemetry && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-bg border border-border rounded-control p-3 text-[11px]">
+              <div className="space-y-1.5">
+                <div className="font-mono font-bold text-muted uppercase">Customer Keys ({activeTicket.telemetry.keys?.length || 0})</div>
+                {(!activeTicket.telemetry.keys || activeTicket.telemetry.keys.length === 0) ? (
+                  <div className="text-muted">No keys on account.</div>
+                ) : (
+                  activeTicket.telemetry.keys.map((k: any) => (
+                    <div key={k.id} className="flex items-center justify-between gap-2 bg-card px-2.5 py-1.5 rounded border border-border/60">
+                      <span className="font-semibold text-fg truncate">{k.name} <span className="text-muted font-mono">({k.billingType})</span></span>
+                      <span className="font-mono shrink-0">
+                        {k.billingType === 'credit'
+                          ? `$${Number(k.remainingUsd || 0).toFixed(2)}`
+                          : k.billingType === 'token'
+                            ? `${Math.max(0, (k.totalTokens || 0) - (k.usedTokens || 0)).toLocaleString()} tok`
+                            : k.status}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <div className="font-mono font-bold text-muted uppercase">Last 5 API Requests</div>
+                {(!activeTicket.telemetry.recentRequests || activeTicket.telemetry.recentRequests.length === 0) ? (
+                  <div className="text-muted">No recent requests.</div>
+                ) : (
+                  activeTicket.telemetry.recentRequests.map((r: any) => (
+                    <div key={r.id} className="flex items-center justify-between gap-2 bg-card px-2.5 py-1.5 rounded border border-border/60 font-mono">
+                      <span className="truncate text-fg">{r.model}</span>
+                      <span className={r.statusCode >= 400 ? 'text-rose-600 font-bold' : 'text-emerald-600'}>
+                        {r.statusCode} · {r.latencyMs}ms
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Admin Reply Form */}
           <form onSubmit={handleSendAdminReply} className="space-y-3 border-t border-border pt-4">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: 'Run CLI Doctor', text: 'Please run `npx lightning-deals@latest doctor` in your terminal and share the output so we can verify your local config and live connection.' },
+                { label: 'Claude Code Config Fix', text: 'Please check your ~/.claude/settings.json and ensure there is no conflicting "model": "opus" line overriding ANTHROPIC_MODEL. You can copy a clean 1-click config from your Dashboard -> API Keys.' },
+                { label: '5H Rolling Reset', text: 'Your 5-hour rolling window resets automatically 5 hours after the first request in the current window. You can check the live countdown anytime at https://lightningapi.pro/check-key.' },
+              ].map((tpl) => (
+                <button
+                  key={tpl.label}
+                  type="button"
+                  onClick={() => setReplyText(tpl.text)}
+                  className="px-2.5 py-1 rounded border border-border bg-bg hover:bg-card text-[11px] font-medium text-fg cursor-pointer"
+                >
+                  + {tpl.label}
+                </button>
+              ))}
+            </div>
             <textarea
               rows={3}
               required

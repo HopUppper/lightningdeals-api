@@ -18,6 +18,9 @@ export const AdminEmergencyControls: React.FC = () => {
   const [purging, setPurging] = useState(false);
   const [purgeResult, setPurgeResult] = useState<PurgeResult | null>(null);
   const [purgeError, setPurgeError] = useState<string | null>(null);
+  const [wiping, setWiping] = useState(false);
+  const [wipeResult, setWipeResult] = useState<Record<string, number> | null>(null);
+  const [wipeError, setWipeError] = useState<string | null>(null);
 
   const fetchEmergencyStatus = async () => {
     try {
@@ -256,6 +259,71 @@ export const AdminEmergencyControls: React.FC = () => {
             <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-control text-xs text-red-600 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{purgeError}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Clean Launch: Wipe All Customer Data */}
+        <div className="p-6 bg-bg border border-rose-300/60 rounded-control space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-rose-700 flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                <span>Clean Launch: Wipe All Customer Data</span>
+              </h3>
+              <p className="text-xs text-muted mt-1">
+                Permanently deletes all customer accounts, API keys, orders, subscriptions, usage logs, rewards, referrals, and tickets. Admin accounts, supplier master keys, plans, and pricing remain intact.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={loading || wiping}
+              onClick={async () => {
+                const typed = window.prompt('Type WIPE_ALL_CUSTOMER_DATA to permanently delete all customer data (admin, master keys, and pricing will NOT be touched):');
+                if (typed !== 'WIPE_ALL_CUSTOMER_DATA') return;
+                setWiping(true);
+                setWipeError(null);
+                setWipeResult(null);
+                try {
+                  const res = await adminFetch('/api/admin/system/wipe-customer-data', {
+                    method: 'POST',
+                    body: JSON.stringify({ confirm: 'WIPE_ALL_CUSTOMER_DATA' }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data?.error?.message || 'Wipe failed');
+                  setWipeResult(data.deletedCounts || {});
+                } catch (err: any) {
+                  setWipeError(err.message || 'Network error');
+                } finally {
+                  setWiping(false);
+                }
+              }}
+              className="px-5 py-2.5 rounded-control text-xs font-extrabold uppercase tracking-wider transition-colors shrink-0 bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-50"
+            >
+              {wiping ? 'Wiping...' : 'Wipe Customer Data'}
+            </button>
+          </div>
+
+          {wipeResult && (
+            <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-control text-xs space-y-2 text-fg">
+              <div className="flex items-center gap-2 font-bold text-emerald-700">
+                <Check className="w-4 h-4" />
+                <span>Clean Launch Wipe Complete — Admin, Master Keys &amp; Pricing Preserved</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
+                <div>Users: <strong>{wipeResult.users ?? 0}</strong></div>
+                <div>API Keys: <strong>{wipeResult.apiKeys ?? 0}</strong></div>
+                <div>Orders: <strong>{wipeResult.orders ?? 0}</strong></div>
+                <div>Usage Logs: <strong>{wipeResult.apiRequests ?? 0}</strong></div>
+              </div>
+            </div>
+          )}
+
+          {wipeError && (
+            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-control text-xs text-red-600 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{wipeError}</span>
             </div>
           )}
         </div>

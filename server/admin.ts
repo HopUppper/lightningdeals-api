@@ -7406,5 +7406,86 @@ router.get('/plans/margin-audit', async (req: AuthRequest, res: Response) => {
   }
 });
 
+// POST /api/admin/system/wipe-customer-data — Clean launch reset: removes all customer accounts, API keys, orders, usage, rewards, and tickets while preserving admin, supplier, master key, and pricing data.
+router.post('/system/wipe-customer-data', async (req: AuthRequest, res: Response) => {
+  if (req.body?.confirm !== 'WIPE_ALL_CUSTOMER_DATA') {
+    return res.status(400).json({ error: { message: 'Confirmation string WIPE_ALL_CUSTOMER_DATA is required.' } });
+  }
+
+  try {
+    const summary: Record<string, number> = {};
+
+    await prisma.$transaction(async (tx) => {
+      // Child / telemetry / ledger tables first (FK-safe order)
+      summary.apiRequests = (await tx.apiRequest.deleteMany({})).count;
+      summary.tokenReservations = (await tx.tokenReservation.deleteMany({})).count;
+      summary.tokenLedger = (await tx.tokenLedger.deleteMany({})).count;
+      summary.customerUsageCreditLedger = (await tx.customerUsageCreditLedger.deleteMany({})).count;
+      summary.creditTransactions = (await tx.creditTransaction.deleteMany({})).count;
+      summary.subscriptionReminders = (await tx.subscriptionReminder.deleteMany({})).count;
+      summary.subscriptions = (await tx.subscription.deleteMany({})).count;
+      summary.paymentEvents = (await tx.paymentEvent.deleteMany({})).count;
+      summary.couponUsages = (await tx.couponUsage.deleteMany({})).count;
+      summary.orders = (await tx.order.deleteMany({})).count;
+      summary.purchases = (await tx.purchase.deleteMany({})).count;
+      summary.trialClaims = (await tx.trialClaim.deleteMany({})).count;
+      summary.ticketMessages = (await tx.ticketMessage.deleteMany({})).count;
+      summary.supportTickets = (await tx.supportTicket.deleteMany({})).count;
+      summary.notifications = (await tx.notification.deleteMany({})).count;
+      summary.notificationPreferences = (await tx.notificationPreference.deleteMany({})).count;
+      summary.referralEvents = (await tx.referralEvent.deleteMany({})).count;
+      summary.referralClicks = (await tx.referralClick.deleteMany({})).count;
+      summary.referrals = (await tx.referral.deleteMany({})).count;
+      summary.whatsappMessages = (await tx.whatsAppMessage.deleteMany({})).count;
+      summary.whatsappIdentities = (await tx.whatsAppCustomerIdentity.deleteMany({})).count;
+      summary.whatsappConversations = (await tx.whatsAppConversation.deleteMany({})).count;
+      summary.negotiatedPrices = (await tx.negotiatedPrice.deleteMany({})).count;
+      summary.customerFeedback = (await tx.customerFeedback.deleteMany({})).count;
+      summary.publicReviews = (await tx.publicReview.deleteMany({})).count;
+      summary.studioMessages = (await tx.studioMessage.deleteMany({})).count;
+      summary.studioMemories = (await tx.studioMemory.deleteMany({})).count;
+      summary.studioProjects = (await tx.studioProject.deleteMany({})).count;
+      summary.studioConversations = (await tx.studioConversation.deleteMany({})).count;
+      summary.builderProjects = (await tx.builderProject.deleteMany({})).count;
+      summary.memoryActivities = (await tx.memoryActivity.deleteMany({})).count;
+      summary.userMemorySettings = (await tx.userMemorySettings.deleteMany({})).count;
+      summary.benchmarkResults = (await tx.benchmarkResult.deleteMany({})).count;
+      summary.benchmarkRuns = (await tx.benchmarkRun.deleteMany({})).count;
+      summary.mcpToolCallLogs = (await tx.mcpToolCallLog.deleteMany({})).count;
+      summary.mcpServerConfigs = (await tx.mcpServerConfig.deleteMany({})).count;
+      summary.teamApiKeys = (await tx.teamApiKey.deleteMany({})).count;
+      summary.teamInvites = (await tx.teamInvite.deleteMany({})).count;
+      summary.teamMembers = (await tx.teamMember.deleteMany({})).count;
+      summary.teams = (await tx.team.deleteMany({})).count;
+      summary.leads = (await tx.lead.deleteMany({})).count;
+      summary.financialAccountingLedger = (await tx.financialAccountingLedger.deleteMany({})).count;
+      summary.apiKeys = (await tx.apiKey.deleteMany({})).count;
+
+      // Auth & session cleanup strictly for non-admin users
+      summary.emailVerificationTokens = (await tx.emailVerificationToken.deleteMany({})).count;
+      summary.phoneOtpCodes = (await tx.phoneOtpCode.deleteMany({})).count;
+      summary.passwordResetTokens = (await tx.passwordResetToken.deleteMany({})).count;
+      summary.userSessions = (await tx.userSession.deleteMany({ where: { user: { role: { not: 'admin' } } } })).count;
+      summary.securityLogs = (await tx.securityLog.deleteMany({ where: { user: { role: { not: 'admin' } } } })).count;
+      summary.auditEvents = (await tx.auditEvent.deleteMany({ where: { actorType: { not: 'ADMIN' } } })).count;
+
+      // Reset coupon usage counters without deleting admin coupons
+      await tx.coupon.updateMany({ data: { usedCount: 0 } });
+
+      // Finally delete all non-admin customer User accounts
+      summary.users = (await tx.user.deleteMany({ where: { role: { not: 'admin' } } })).count;
+    }, { maxWait: 15000, timeout: 60000 });
+
+    res.json({
+      success: true,
+      message: 'All customer data, API keys, orders, usage, and rewards have been wiped. Admin, supplier, master key, and pricing data remain intact.',
+      deletedCounts: summary,
+    });
+  } catch (err: any) {
+    console.error('[WIPE CUSTOMER DATA ERROR]', err);
+    res.status(500).json({ error: { message: err.message || 'Failed to wipe customer data' } });
+  }
+});
+
 export default router;
 

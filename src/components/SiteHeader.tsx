@@ -55,6 +55,7 @@ export const SiteHeader: React.FC = () => {
     { name: 'Models', href: '/models' },
     { name: 'How It Works', href: '/how-it-works' },
     { name: 'Documentation', href: '/docs' },
+    { name: 'Check Key', href: '/check-key' },
     { name: 'FAQ', href: '/faq' },
   ];
 

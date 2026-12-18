@@ -4,6 +4,8 @@ import { ArrowRight, BookOpen, CheckCircle2, ShieldCheck, Layers } from 'lucide-
 import { SiteHeader } from '../components/SiteHeader';
 import { SiteFooter } from '../components/SiteFooter';
 import { AxHowItWorks } from '../components/homepage/AxHowItWorks';
+import { RollingWindowDial } from '../components/RollingWindowDial';
+import { RequestSignalTrace } from '../components/RequestSignalTrace';
 import { SupportWidget } from '../components/SupportWidget';
 import { MERCHANT_IDENTITY } from '../config/merchant';
 
@@ -132,6 +134,22 @@ export const HowItWorksPage: React.FC = () => {
                 <span>Check Key Status</span>
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* Interactive Gateway Playground: 5H Rolling Dial + Signal Trace */}
+        <section className="py-12 sm:py-16 border-b-2 border-[#18181B] bg-[#FAF9F7]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+            <div className="space-y-2 max-w-2xl">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
+                See It in Motion
+              </h2>
+              <p className="text-sm text-[#52525B] leading-relaxed">
+                Explore how 5-hour rolling windows replenish over time and how each request travels through the gateway.
+              </p>
+            </div>
+            <RollingWindowDial />
+            <RequestSignalTrace />
           </div>
         </section>
 

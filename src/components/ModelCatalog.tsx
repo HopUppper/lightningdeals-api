@@ -510,6 +510,33 @@ export const ModelCatalog: React.FC = () => {
               </div>
             </div>
 
+            {/* Proportional Context Scale Ruler */}
+            {detailModel.context_window && detailModel.context_window > 0 && (() => {
+              const pct = Math.min(100, Math.max(8, Math.round((detailModel.context_window / 1048576) * 100)));
+              const approxWords = Math.round(detailModel.context_window * 0.75);
+              return (
+                <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-zinc-500 uppercase">Context Scale Ruler</span>
+                    <span className="font-bold text-[#6D28D9]">≈ {approxWords.toLocaleString()} words</span>
+                  </div>
+                  <div className="relative h-3 rounded-full bg-white border border-zinc-300 overflow-hidden">
+                    <div
+                      className="h-full bg-[#6D28D9] transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                    <span>0</span>
+                    <span>128K</span>
+                    <span>200K</span>
+                    <span>500K</span>
+                    <span>1M+</span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Capabilities */}
             <div className="space-y-2">
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-500 block">

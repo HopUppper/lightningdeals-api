@@ -118,6 +118,18 @@ const formatTokenCount = (val?: string): string => {
   return num.toLocaleString();
 };
 
+const formatAllowanceSummary = (result: KeyStatusResult): { label: string; value: string } => {
+  if (result.billingType === 'credit') {
+    const bal = typeof result.creditBalanceUsd === 'number' ? result.creditBalanceUsd.toFixed(4) : '0.0000';
+    const used = typeof result.totalCreditsUsedUsd === 'number' ? result.totalCreditsUsedUsd.toFixed(4) : '0.0000';
+    return { label: 'Available Credits', value: `$${bal} USD ($${used} used)` };
+  }
+  if (result.billingType === 'token') {
+    return { label: 'Token Balance', value: `${formatTokenCount(result.tokensRemaining)} Tokens Remaining` };
+  }
+  return { label: '5h Rolling Window', value: `${formatTokenCount(result.tokensRemaining)} Tokens Available` };
+};
+
 const getApiKeyFromArgsOrEnv = (): string => {
   const args = process.argv.slice(2);
   const keyIndex = args.findIndex(arg => arg === '--key' || arg === '-k');
@@ -199,9 +211,10 @@ async function runDoctor() {
 
   if (status.valid) {
     status.availableModels = await resolveKeyModels(apiKey, status);
+    const allowance = formatAllowanceSummary(status);
     console.log(`${c.brightGreen}  ✓ Gateway Status${c.reset}      : ${c.green}Operational (Sub-50ms Routing)${c.reset}`);
-    console.log(`${c.brightGreen}  ✓ Key Verification${c.reset}    : ${c.brightGreen}Valid (${status.name || 'Prepaid Key'})${c.reset}`);
-    console.log(`${c.brightGreen}  ✓ 5h Rolling Window${c.reset}   : ${c.amber}${formatTokenCount(status.tokensRemaining)} Tokens Available${c.reset}`);
+    console.log(`${c.brightGreen}  ✓ Key Verification${c.reset}    : ${c.brightGreen}Valid (${status.name || status.plan || 'Prepaid Key'})${c.reset}`);
+    console.log(`${c.brightGreen}  ✓ ${allowance.label.padEnd(18)}${c.reset}  : ${c.amber}${allowance.value}${c.reset}`);
     console.log(`${c.brightGreen}  ✓ Account Status${c.reset}      : ${c.green}${status.status?.toUpperCase()}${c.reset}`);
     if (status.availableModels && status.availableModels.length > 0) {
       console.log(`${c.brightGreen}  ✓ Authorized Models${c.reset}   : ${c.white}${status.availableModels.length} models accessible (Default: ${status.defaultModel || 'claude-opus-5.5'})${c.reset}`);
@@ -290,13 +303,21 @@ async function runStatus() {
 
   const result = await validateApiKey(apiKey);
   if (result.valid) {
+    const allowance = formatAllowanceSummary(result);
     console.log(`${c.gray}┌───────────────────────── API KEY METRICS ─────────────────────────┐${c.reset}`);
     console.log(`  ${c.cyan}Gateway Endpoint${c.reset}  : ${c.white}${getGatewayUrl()}${c.reset}`);
     console.log(`  ${c.cyan}Key Name${c.reset}          : ${c.brightGreen}${result.name}${c.reset}`);
+    console.log(`  ${c.cyan}Plan Type${c.reset}         : ${c.white}${result.plan || result.billingType || 'Active Plan'}${c.reset}`);
     console.log(`  ${c.cyan}Masked Key${c.reset}        : ${c.amber}${maskString(apiKey)}${c.reset}`);
-    console.log(`  ${c.cyan}Tokens Purchased${c.reset}  : ${c.white}${formatTokenCount(result.purchasedTokens)}${c.reset}`);
-    console.log(`  ${c.cyan}Tokens Consumed${c.reset}   : ${c.gray}${formatTokenCount(result.tokensUsed)}${c.reset}`);
-    console.log(`  ${c.cyan}Tokens Remaining${c.reset}  : ${c.amber}${c.bold}${formatTokenCount(result.tokensRemaining)} Tokens (5h Window)${c.reset}`);
+    if (result.billingType === 'credit') {
+      console.log(`  ${c.cyan}Credits Granted${c.reset}   : ${c.white}$${(result.totalCreditsGrantedUsd ?? 0).toFixed(4)} USD${c.reset}`);
+      console.log(`  ${c.cyan}Credits Consumed${c.reset}  : ${c.gray}$${(result.totalCreditsUsedUsd ?? 0).toFixed(4)} USD${c.reset}`);
+      console.log(`  ${c.cyan}Credits Remaining${c.reset} : ${c.amber}${c.bold}$${(result.creditBalanceUsd ?? 0).toFixed(4)} USD${c.reset}`);
+    } else {
+      console.log(`  ${c.cyan}Tokens Purchased${c.reset}  : ${c.white}${formatTokenCount(result.purchasedTokens)}${c.reset}`);
+      console.log(`  ${c.cyan}Tokens Consumed${c.reset}   : ${c.gray}${formatTokenCount(result.tokensUsed)}${c.reset}`);
+      console.log(`  ${c.cyan}${allowance.label.padEnd(18)}${c.reset}: ${c.amber}${c.bold}${allowance.value}${c.reset}`);
+    }
     console.log(`  ${c.cyan}Account Status${c.reset}    : ${c.green}${result.status?.toUpperCase()}${c.reset}`);
     console.log(`  ${c.cyan}Expiry${c.reset}            : ${c.white}${result.expiresAt ? new Date(result.expiresAt).toLocaleDateString() : 'Permanent (No Reset)'}${c.reset}`);
     if (result.availableModels && result.availableModels.length > 0) {
@@ -570,51 +591,45 @@ async function runSetup() {
     process.exit(1);
   }
 
-  console.log(`${c.brightGreen}✔ API Key Verified! (${status.name || 'Active Package'})${c.reset}`);
-  console.log(`  ${c.amber}Available Allowance${c.reset}: ${c.white}${formatTokenCount(status.tokensRemaining)} Tokens (5h Window)${c.reset}`);
+  const allowance = formatAllowanceSummary(status);
+  console.log(`${c.brightGreen}✔ API Key Verified! (${status.name || status.plan || 'Active Package'})${c.reset}`);
+  console.log(`  ${c.amber}${allowance.label}${c.reset}: ${c.white}${allowance.value}${c.reset}`);
 
-  // Display authentic models detected from key without hardcoding or inventing
+  // Resolve authorized models without flooding the setup wizard
   const availableModels = await resolveKeyModels(apiKey, status);
+  const defaultModelId = status.defaultModel || availableModels[0]?.id || 'claude-opus-5.5';
+  console.log(`  ${c.cyan}Authorized Models${c.reset}: ${c.white}${availableModels.length} model(s) (Default: ${defaultModelId})${c.reset} ${c.gray}— run "npx lightningdeals models" to list all${c.reset}\n`);
 
-  console.log(`\n${c.bold}Authorized AI Models for this Key (${availableModels.length} detected):${c.reset}`);
-  availableModels.forEach((m) => {
-    const isDefault = m.id === status.defaultModel || (!status.defaultModel && m.id === availableModels[0]?.id);
-    const defaultTag = isDefault ? ` ${c.brightAmber}[Default Active]${c.reset}` : '';
-    const ctx = m.contextWindow ? ` ${c.gray}(${Math.round(m.contextWindow / 1000)}k ctx)${c.reset}` : '';
-    console.log(`  ${c.brightGreen}•${c.reset} ${c.cyan}${m.name}${c.reset} ${c.gray}(${m.id})${c.reset}${ctx}${defaultTag}`);
-  });
-  console.log('');
-
-  console.log(`${c.bold}Detected Developer Clients:${c.reset}`);
-  clients.forEach((cItem) => {
-    if (cItem.installed) {
-      console.log(`  ${c.brightGreen}✔ ${cItem.name.padEnd(20)}${c.reset} ${c.gray}(Detected)${c.reset}`);
-    } else {
-      console.log(`  ${c.gray}X ${cItem.name.padEnd(20)} (Not Installed)${c.reset}`);
-    }
-  });
-
-  console.log(`\n${c.bold}Configuration Selection:${c.reset}`);
+  console.log(`${c.bold}Select Developer Client to Configure:${c.reset}`);
   clients.forEach((cItem, idx) => {
-    const num = idx + 1;
-    const notDetectedTag = cItem.installed ? '' : ` ${c.gray}(not detected)${c.reset}`;
-    console.log(`  ${c.cyan}[${num}]${c.reset} ${cItem.name}${notDetectedTag}`);
+    const num = String(idx + 1).padStart(2, ' ');
+    const badge = cItem.configured
+      ? `${c.brightGreen}✔ Configured${c.reset}`
+      : cItem.installed
+        ? `${c.brightGreen}● Detected${c.reset}`
+        : `${c.gray}○ Not Installed${c.reset}`;
+    console.log(`  ${c.cyan}[${num}]${c.reset} ${cItem.name.padEnd(20)} ${badge}`);
   });
-  console.log(`  ${c.brightPurple}[A]${c.reset} Configure ALL detected clients ${c.gray}(Recommended)${c.reset}\n`);
+  console.log(`  ${c.brightPurple}[ A]${c.reset} Configure ALL detected clients ${c.gray}(Recommended)${c.reset}\n`);
 
-  const choice = await askQuestion(`${c.bold}Select client to configure (e.g. A, 1, or 0 to exit) [default: A]: ${c.reset}`);
+  const clientArgIdx = args.findIndex(arg => arg === '--client' || arg === '-c');
+  const clientArg = clientArgIdx !== -1 && args[clientArgIdx + 1] ? args[clientArgIdx + 1].trim() : '';
+  const choice = clientArg || await askQuestion(`${c.bold}Select client (e.g. A, 1, or 0 to exit) [default: A]: ${c.reset}`);
 
   let selectedClients: ClientTarget[] = [];
 
-  if (choice.toUpperCase() === 'A' || choice === '') {
+  if (choice.toUpperCase() === 'A' || choice.toLowerCase() === 'all' || choice === '') {
     selectedClients = clients.filter((cItem) => cItem.installed);
     if (selectedClients.length === 0) {
       selectedClients = [clients.find(cItem => cItem.id === 'claude-code') || clients[0]];
     }
   } else {
     const numChoice = parseInt(choice, 10);
+    const byId = clients.find(cItem => cItem.id.toLowerCase() === choice.toLowerCase());
     if (!isNaN(numChoice) && numChoice >= 1 && numChoice <= clients.length) {
       selectedClients = [clients[numChoice - 1]];
+    } else if (byId) {
+      selectedClients = [byId];
     } else {
       console.log(`${c.gray}Exiting without changes.${c.reset}`);
       return;
@@ -623,28 +638,31 @@ async function runSetup() {
 
   let selectedModel = getModelFromArgsOrEnv();
   if (!selectedModel) {
-    selectedModel = status.defaultModel || (availableModels[0] ? availableModels[0].id : 'claude-opus-5.5');
+    selectedModel = defaultModelId;
   }
 
   const friendlyName = getFriendlyModelName(selectedModel);
-  console.log(`\n${c.brightGreen}✔ Model Activated: ${c.bold}${friendlyName}${c.reset} ${c.gray}(${selectedModel})${c.reset}`);
-
-  console.log(`\n${c.cyan}Configuring selected tools...${c.reset}`);
+  console.log(`\n${c.cyan}Configuring ${selectedClients.map(s => s.name).join(', ')} with ${c.brightGreen}${friendlyName}${c.cyan} (${selectedModel})...${c.reset}`);
   const gatewayUrl = getGatewayUrl();
   for (const client of selectedClients) {
     const res = configureClient(client, apiKey, gatewayUrl, selectedModel);
     if (res.success) {
-      console.log(`  ${c.brightGreen}✓ Configured ${client.name}${res.backupPath ? ` ${c.gray}(Backup saved to ${res.backupPath})${c.reset}` : ''}${c.reset}`);
+      console.log(`  ${c.brightGreen}✓ Configured ${client.name}${res.backupPath ? ` ${c.gray}(Backup: ${res.backupPath})${c.reset}` : ''}${c.reset}`);
     } else {
       console.log(`  ${c.red}✕ Failed to configure ${client.name}: ${res.error}${c.reset}`);
     }
   }
 
+  const configuredCursor = selectedClients.some(s => s.id === 'cursor');
   console.log(`\n${c.gray}┌──────────────────────── CONFIGURATION COMPLETE ────────────────────────┐${c.reset}`);
   console.log(`  ${c.brightGreen}🎉 LightningDeals configuration applied successfully!${c.reset}`);
   console.log(`  ${c.cyan}Active Model${c.reset}   : ${c.brightGreen}${friendlyName}${c.reset} ${c.gray}(${selectedModel})${c.reset}`);
-  console.log(`  ${c.cyan}Gateway Engine${c.reset} : ${c.amber}LightningDeals AI Gateway (Sub-50ms Routing)${c.reset}`);
-  console.log(`  ${c.cyan}Model Switching${c.reset}: ${c.white}Type ${c.amber}/model${c.white} in Claude Code or run ${c.amber}npx lightningdeals model <name>${c.reset}`);
+  console.log(`  ${c.cyan}Gateway Engine${c.reset} : ${c.white}${gatewayUrl}${c.reset}`);
+  console.log(`  ${c.cyan}Model Switching${c.reset}: ${c.white}Run ${c.amber}npx lightningdeals model <name>${c.white} or ${c.amber}/model${c.white} in Claude Code${c.reset}`);
+  if (configuredCursor) {
+    console.log(`  ${c.cyan}Cursor Note${c.reset}    : ${c.gray}Settings written to settings.json. If Cursor UI overrides them,${c.reset}`);
+    console.log(`                   ${c.gray}set OpenAI Base URL to ${c.amber}${gatewayUrl}/v1${c.gray} in Cursor Settings → Models.${c.reset}`);
+  }
   console.log(`  ${c.white}You can now run ${c.amber}claude${c.white} or open your IDE to start coding immediately.${c.reset}`);
   console.log(`${c.gray}└────────────────────────────────────────────────────────────────────────┘${c.reset}\n`);
 }
@@ -658,12 +676,13 @@ function runHelp() {
   console.log(`  ${c.cyan}models${c.reset}               List all authorized LLM models for your API key`);
   console.log(`  ${c.cyan}verify-model [id]${c.reset}    Run safe diagnostic probe to verify gateway model routing`);
   console.log(`  ${c.cyan}doctor${c.reset}               Run connectivity, key validation, and tool configuration diagnostics`);
-  console.log(`  ${c.cyan}status${c.reset}               Display active API key status, plan details, and 5h rolling window usage`);
+  console.log(`  ${c.cyan}status${c.reset}               Display active API key status, plan details, and current balance`);
   console.log(`  ${c.cyan}remove, reset${c.reset}        Safely remove LightningDeals configuration and restore tool backups`);
   console.log(`  ${c.cyan}--help, -h${c.reset}           Display CLI usage and help manual\n`);
   console.log(`${c.bold}Options:${c.reset}`);
   console.log(`  ${c.amber}--key, -k <key>${c.reset}      Specify LightningDeals API Key directly`);
   console.log(`  ${c.amber}--model, -m <model>${c.reset}  Select default AI model (e.g. claude-opus-5.5, claude-sonnet-5.5)`);
+  console.log(`  ${c.amber}--client, -c <id>${c.reset}    Select client directly (e.g. claude-code, cursor, vscode, all)`);
   console.log(`  ${c.gray}LIGHTNINGDEALS_API_URL${c.reset}  Environment variable to override API Gateway endpoint\n`);
 }
 
@@ -678,9 +697,11 @@ async function main() {
   }
 
   let command = firstArg;
-  if (firstArg.startsWith('-') && firstArg !== '--key' && firstArg !== '-k' && firstArg !== '--model' && firstArg !== '-m') {
+  if (firstArg.startsWith('-')) {
     command = 'setup';
   }
+
+  const positionalArg = args[1] && !args[1].startsWith('-') ? args[1] : undefined;
 
   switch (command) {
     case 'doctor':
@@ -692,12 +713,12 @@ async function main() {
     case 'model':
     case 'set-model':
     case 'switch-model':
-      await runSetModel(args[1]);
+      await runSetModel(positionalArg);
       break;
     case 'verify-model':
     case 'verify':
     case 'probe':
-      await runVerifyModel(args[1]);
+      await runVerifyModel(positionalArg);
       break;
     case 'status':
       await runStatus();

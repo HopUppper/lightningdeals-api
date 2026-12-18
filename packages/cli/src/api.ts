@@ -13,9 +13,16 @@ export interface KeyStatusResult {
   valid: boolean;
   status?: string;
   name?: string;
+  plan?: string;
+  billingType?: 'window' | 'credit' | 'token' | string;
+  creditBalanceUsd?: number;
+  totalCreditsGrantedUsd?: number;
+  totalCreditsUsedUsd?: number;
   tokensRemaining?: string;
   purchasedTokens?: string;
   tokensUsed?: string;
+  rollingWindowLimitTokens?: string;
+  windowResetAt?: string | null;
   expiresAt?: string | null;
   allowedModels?: string;
   defaultModel?: string;
@@ -85,9 +92,16 @@ export const validateApiKey = async (apiKey: string): Promise<KeyStatusResult> =
       valid: true,
       status: data.status,
       name: data.name,
+      plan: data.plan,
+      billingType: data.billingType,
+      creditBalanceUsd: typeof data.creditBalanceUsd === 'number' ? data.creditBalanceUsd : undefined,
+      totalCreditsGrantedUsd: typeof data.totalCreditsGrantedUsd === 'number' ? data.totalCreditsGrantedUsd : undefined,
+      totalCreditsUsedUsd: typeof data.totalCreditsUsedUsd === 'number' ? data.totalCreditsUsedUsd : undefined,
       tokensRemaining: data.tokensRemaining,
       purchasedTokens: data.purchasedTokens,
       tokensUsed: data.tokensUsed,
+      rollingWindowLimitTokens: data.rollingWindowLimitTokens,
+      windowResetAt: data.windowResetAt,
       expiresAt: data.expiresAt,
       allowedModels: data.allowedModels,
       defaultModel: data.defaultModel,
@@ -121,7 +135,7 @@ export const fetchLiveModels = async (apiKey: string): Promise<any[]> => {
   }
 };
 
-export const testApiRequest = async (apiKey: string): Promise<{ success: boolean; latencyMs: number; responseText?: string; error?: string }> => {
+export const testApiRequest = async (apiKey: string, model: string = 'claude-opus-5.5'): Promise<{ success: boolean; latencyMs: number; responseText?: string; error?: string }> => {
   const cleanKey = apiKey.trim();
   const baseUrl = getGatewayUrl();
   const startTime = Date.now();
@@ -132,9 +146,10 @@ export const testApiRequest = async (apiKey: string): Promise<{ success: boolean
       headers: {
         'x-api-key': cleanKey,
         'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-opus-5.5',
+        model,
         max_tokens: 20,
         messages: [{ role: 'user', content: 'Ping test' }],
       }),

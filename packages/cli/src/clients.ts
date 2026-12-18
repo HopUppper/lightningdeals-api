@@ -72,20 +72,37 @@ export const getFriendlyModelName = (modelId: string): string => {
 export const getClientTargets = (): ClientTarget[] => {
   const home = getHomeDir();
   const isWin = process.platform === 'win32';
+  const isMac = process.platform === 'darwin';
   const appData = process.env.APPDATA || (isWin ? path.join(home, 'AppData', 'Roaming') : path.join(home, '.config'));
 
   const targets = [
     {
-      id: 'codex',
-      name: 'Codex',
-      configPath: path.join(home, '.codex', 'settings.json'),
+      id: 'claude-code',
+      name: 'Claude Code',
+      configPath: path.join(home, '.claude', 'settings.json'),
     },
     {
       id: 'cursor',
       name: 'Cursor',
       configPath: isWin
         ? path.join(appData, 'Cursor', 'User', 'settings.json')
-        : path.join(home, 'Library', 'Application Support', 'Cursor', 'User', 'settings.json'),
+        : isMac
+          ? path.join(home, 'Library', 'Application Support', 'Cursor', 'User', 'settings.json')
+          : path.join(home, '.config', 'Cursor', 'User', 'settings.json'),
+    },
+    {
+      id: 'vscode',
+      name: 'VS Code',
+      configPath: isWin
+        ? path.join(appData, 'Code', 'User', 'settings.json')
+        : isMac
+          ? path.join(home, 'Library', 'Application Support', 'Code', 'User', 'settings.json')
+          : path.join(home, '.config', 'Code', 'User', 'settings.json'),
+    },
+    {
+      id: 'codex',
+      name: 'Codex',
+      configPath: path.join(home, '.codex', 'settings.json'),
     },
     {
       id: 'roo-code',
@@ -108,11 +125,6 @@ export const getClientTargets = (): ClientTarget[] => {
       configPath: isWin
         ? path.join(appData, 'Trae', 'User', 'settings.json')
         : path.join(home, '.trae', 'settings.json'),
-    },
-    {
-      id: 'claude-code',
-      name: 'Claude Code',
-      configPath: path.join(home, '.claude', 'settings.json'),
     },
     {
       id: 'opencode',
@@ -153,7 +165,11 @@ export const getClientTargets = (): ClientTarget[] => {
     if (fs.existsSync(t.configPath)) {
       try {
         const raw = fs.readFileSync(t.configPath, 'utf8');
-        configured = raw.includes('lightningdeals') || raw.includes('ANTHROPIC_BASE_URL') || raw.includes('ld_live_') || raw.includes('sk_live_') || raw.includes('lightningapi.pro');
+        configured =
+          raw.includes('lightningapi.pro') ||
+          raw.includes('lightningdeals') ||
+          raw.includes('ld_live_') ||
+          raw.includes('ld_trial_');
 
         try {
           const parsed = JSON.parse(raw);
@@ -163,6 +179,9 @@ export const getClientTargets = (): ClientTarget[] => {
           } else if (t.id === 'cursor') {
             existingApiKey = parsed['cursor.cpp.overrideAnthropicApiKey'] || parsed['anthropic.apiKey'] || parsed['lightningdeals.apiKey'];
             existingModel = parsed['cursor.general.model'] || parsed['claude.model'] || parsed['anthropic.model'];
+          } else if (t.id === 'vscode') {
+            existingApiKey = parsed['lightningdeals.apiKey'] || parsed['anthropic.apiKey'];
+            existingModel = parsed['lightningdeals.model'] || parsed['anthropic.model'];
           } else if (t.id === 'roo-code' || t.id === 'cline') {
             existingApiKey = parsed['cline.apiKey'] || parsed['roo.apiKey'] || parsed['anthropic.apiKey'];
             existingModel = parsed['cline.model'] || parsed['roo.model'] || parsed['anthropic.model'];
@@ -272,7 +291,8 @@ export const configureClient = (
 
       cleanEnv.ANTHROPIC_BASE_URL = gatewayUrl;
       cleanEnv.ANTHROPIC_AUTH_TOKEN = apiKey;
-      cleanEnv.ANTHROPIC_API_KEY = apiKey;
+      // Avoid setting both ANTHROPIC_AUTH_TOKEN and ANTHROPIC_API_KEY to prevent Claude Code v2.1+ auth conflict warnings
+      delete cleanEnv.ANTHROPIC_API_KEY;
       cleanEnv.ANTHROPIC_MODEL = selectedModel;
       cleanEnv.CLAUDE_MODEL = selectedModel;
       cleanEnv.ANTHROPIC_DEFAULT_MODEL = selectedModel;
@@ -293,14 +313,39 @@ export const configureClient = (
     } else if (client.id === 'cursor') {
       updatedData['cursor.cpp.overrideAnthropicApiKey'] = apiKey;
       updatedData['cursor.cpp.anthropicBaseUrl'] = gatewayUrl;
+      updatedData['cursor.openaiBaseUrl'] = `${gatewayUrl}/v1`;
       updatedData['cursor.general.model'] = selectedModel;
       updatedData['claude.model'] = selectedModel;
       updatedData['anthropic.apiKey'] = apiKey;
       updatedData['anthropic.baseUrl'] = gatewayUrl;
       updatedData['anthropic.model'] = selectedModel;
+      updatedData['openai.apiKey'] = apiKey;
+      updatedData['openai.baseUrl'] = `${gatewayUrl}/v1`;
       updatedData['lightningdeals.apiKey'] = apiKey;
       updatedData['lightningdeals.baseUrl'] = gatewayUrl;
       updatedData['lightningdeals.model'] = selectedModel;
+
+    } else if (client.id === 'vscode') {
+      updatedData['anthropic.apiKey'] = apiKey;
+      updatedData['anthropic.baseUrl'] = gatewayUrl;
+      updatedData['anthropic.model'] = selectedModel;
+      updatedData['openai.apiKey'] = apiKey;
+      updatedData['openai.baseUrl'] = `${gatewayUrl}/v1`;
+      updatedData['lightningdeals.apiKey'] = apiKey;
+      updatedData['lightningdeals.baseUrl'] = gatewayUrl;
+      updatedData['lightningdeals.model'] = selectedModel;
+      // Configure Claude Code VS Code extension environment variables cleanly
+      const existingEnvVars = Array.isArray(updatedData['claudeCode.environmentVariables'])
+        ? updatedData['claudeCode.environmentVariables'].filter(
+            (v: any) => v?.name !== 'ANTHROPIC_BASE_URL' && v?.name !== 'ANTHROPIC_AUTH_TOKEN' && v?.name !== 'ANTHROPIC_MODEL'
+          )
+        : [];
+      updatedData['claudeCode.environmentVariables'] = [
+        ...existingEnvVars,
+        { name: 'ANTHROPIC_BASE_URL', value: gatewayUrl },
+        { name: 'ANTHROPIC_AUTH_TOKEN', value: apiKey },
+        { name: 'ANTHROPIC_MODEL', value: selectedModel },
+      ];
 
     } else if (client.id === 'roo-code' || client.id === 'cline') {
       updatedData['cline.apiKey'] = apiKey;
@@ -396,6 +441,8 @@ export const verifyClientModelConfiguration = (
       configuredModel = data.model || data.env?.ANTHROPIC_MODEL || data.env?.CLAUDE_MODEL;
     } else if (client.id === 'cursor') {
       configuredModel = data['cursor.general.model'] || data['claude.model'] || data['anthropic.model'];
+    } else if (client.id === 'vscode') {
+      configuredModel = data['lightningdeals.model'] || data['anthropic.model'];
     } else if (client.id === 'roo-code' || client.id === 'cline') {
       configuredModel = data['cline.model'] || data['roo.model'] || data['anthropic.model'];
     } else if (client.id === 'continue') {
@@ -471,10 +518,18 @@ export const removeClientConfiguration = (client: ClientTarget): { success: bool
       delete data['anthropic.baseUrl'];
       delete data['anthropic.apiKey'];
       delete data['anthropic.model'];
+      delete data['openai.apiKey'];
+      delete data['openai.baseUrl'];
       delete data['cursor.cpp.overrideAnthropicApiKey'];
       delete data['cursor.cpp.anthropicBaseUrl'];
+      delete data['cursor.openaiBaseUrl'];
       delete data['cursor.general.model'];
       delete data['claude.model'];
+      if (Array.isArray(data['claudeCode.environmentVariables'])) {
+        data['claudeCode.environmentVariables'] = data['claudeCode.environmentVariables'].filter(
+          (v: any) => v?.name !== 'ANTHROPIC_BASE_URL' && v?.name !== 'ANTHROPIC_AUTH_TOKEN' && v?.name !== 'ANTHROPIC_MODEL'
+        );
+      }
       delete data['cline.apiKey'];
       delete data['cline.baseUrl'];
       delete data['cline.model'];

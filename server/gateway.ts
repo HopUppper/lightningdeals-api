@@ -2663,36 +2663,38 @@ export async function updateTokensAndLog({
         keyUpdateData.creditBalanceUsd = newCreditBal;
         keyUpdateData.totalCreditsUsedUsd = { increment: costDeductedUsd };
 
-        // Immutable Customer Usage Credit Ledger Entry
-        await tx.customerUsageCreditLedger.create({
-          data: {
-            userId: keyRecord.userId,
-            apiKeyId: keyRecord.id,
-            type: 'USAGE_DEDUCTION',
-            amount: -costDeductedUsd,
-            balanceBefore: curCreditBal,
-            balanceAfter: newCreditBal,
-            currency: 'USD',
-            model,
-            inputTokens: uncachedInput,
-            outputTokens,
-            cachedTokens: actualCached,
-            retailInputPricePerM: inPrice,
-            retailOutputPricePerM: outPrice,
-            reference: requestId || `REQ-${model}`,
-            notes: `${model} usage deduction (${uncachedInput} in, ${actualCached} cached, ${outputTokens} out)`,
-            pricingSnapshotJson: JSON.stringify({
-              inputPrice: inPrice,
-              outputPrice: outPrice,
-              cachedPrice,
-              providerCostInput: pInCost,
-              providerCostOutput: pOutCost,
-              retailChargeUsd: costDeductedUsd,
-              wholesaleCostUsd: providerCostUsd,
-              marginUsd: Math.round((costDeductedUsd - providerCostUsd) * 100000) / 100000,
-            }),
-          },
-        });
+        // Immutable Customer Usage Credit Ledger Entry (only when key is bound to a user account)
+        if (keyRecord.userId) {
+          await tx.customerUsageCreditLedger.create({
+            data: {
+              userId: keyRecord.userId,
+              apiKeyId: keyRecord.id,
+              type: 'USAGE_DEDUCTION',
+              amount: -costDeductedUsd,
+              balanceBefore: curCreditBal,
+              balanceAfter: newCreditBal,
+              currency: 'USD',
+              model,
+              inputTokens: uncachedInput,
+              outputTokens,
+              cachedTokens: actualCached,
+              retailInputPricePerM: inPrice,
+              retailOutputPricePerM: outPrice,
+              reference: requestId || `REQ-${model}`,
+              notes: `${model} usage deduction (${uncachedInput} in, ${actualCached} cached, ${outputTokens} out)`,
+              pricingSnapshotJson: JSON.stringify({
+                inputPrice: inPrice,
+                outputPrice: outPrice,
+                cachedPrice,
+                providerCostInput: pInCost,
+                providerCostOutput: pOutCost,
+                retailChargeUsd: costDeductedUsd,
+                wholesaleCostUsd: providerCostUsd,
+                marginUsd: Math.round((costDeductedUsd - providerCostUsd) * 100000) / 100000,
+              }),
+            },
+          });
+        }
 
         // Upstream Vendor Credit Ledger Entry (separately maintained)
         if (vendorId) {

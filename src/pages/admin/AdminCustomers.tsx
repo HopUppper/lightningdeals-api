@@ -603,25 +603,16 @@ export const AdminCustomers: React.FC = () => {
         </div>
       </div>
 
-      {/* Real-Time Metrics Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 font-mono text-xs">
+      {/* Real-Time Metrics Summary Cards (4 clean essentials) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
         <div className="p-3.5 bg-card border border-border rounded-panel space-y-1 shadow-xs">
           <span className="text-[10px] text-muted uppercase font-bold tracking-wider">Total Accounts</span>
           <div className="text-lg font-extrabold text-fg">{metrics.total.toLocaleString()}</div>
         </div>
 
         <div className="p-3.5 bg-card border border-emerald-200 rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider flex items-center gap-1">
-            <span>Paying Customers</span>
-          </span>
+          <span className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider">Paying Customers</span>
           <div className="text-lg font-extrabold text-emerald-600">{metrics.paying.toLocaleString()}</div>
-        </div>
-
-        <div className="p-3.5 bg-card border border-amber-200/90 rounded-panel space-y-1 shadow-xs bg-amber-50/20">
-          <span className="text-[10px] text-amber-700 uppercase font-bold tracking-wider flex items-center gap-1">
-            <span>Studio VIPs</span>
-          </span>
-          <div className="text-lg font-extrabold text-amber-600">{metrics.studioVip.toLocaleString()}</div>
         </div>
 
         <div className="p-3.5 bg-card border border-violet-200 rounded-panel space-y-1 shadow-xs">
@@ -630,18 +621,8 @@ export const AdminCustomers: React.FC = () => {
         </div>
 
         <div className="p-3.5 bg-card border border-border rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-muted uppercase font-bold tracking-wider">Verified Emails</span>
-          <div className="text-lg font-extrabold text-fg">{metrics.verified.toLocaleString()}</div>
-        </div>
-
-        <div className="p-3.5 bg-card border border-border rounded-panel space-y-1 shadow-xs">
           <span className="text-[10px] text-muted uppercase font-bold tracking-wider">Lifetime Spend</span>
           <div className="text-lg font-extrabold text-emerald-600">₹{metrics.totalRevenue.toLocaleString()}</div>
-        </div>
-
-        <div className="p-3.5 bg-card border border-border rounded-panel space-y-1 shadow-xs">
-          <span className="text-[10px] text-muted uppercase font-bold tracking-wider">Tokens Consumed</span>
-          <div className="text-lg font-extrabold text-fg">{metrics.tokensUsedM}M</div>
         </div>
       </div>
 

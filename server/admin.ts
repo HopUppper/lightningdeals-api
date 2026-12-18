@@ -3590,6 +3590,127 @@ router.get('/users', async (req: AuthRequest, res: Response) => {
   }
 });
 
+async function probeScaleMaxKeySummary(encryptedKey?: string | null): Promise<{
+  configured: boolean;
+  valid: boolean;
+  mode: 'credit' | 'token' | 'unknown';
+  balanceUsd: number;
+  tokensRemaining: number | null;
+}> {
+  if (!encryptedKey || !encryptedKey.trim()) {
+    return { configured: false, valid: false, mode: 'unknown', balanceUsd: 0, tokensRemaining: null };
+  }
+  try {
+    const rawKey = decryptText(encryptedKey).trim();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    const resp = await fetch('https://api.scalemax.pro/v1/usage', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + rawKey, 'User-Agent': 'LightningAPI-Admin/1.0' },
+      signal: controller.signal,
+    }).catch(() => null);
+    clearTimeout(timeout);
+    if (!resp || !resp.ok) {
+      return { configured: true, valid: false, mode: 'unknown', balanceUsd: 0, tokensRemaining: null };
+    }
+    const data: any = await resp.json().catch(() => ({}));
+    const rawMode = String(data?.key?.mode || 'credit').toLowerCase();
+    const mode = rawMode === 'token' ? 'token' : 'credit';
+    const balanceUsd = Number(data?.credits?.balance ?? data?.credits?.remaining_usd ?? 0) || 0;
+    const tokensRemaining = data?.tokens?.remaining !== undefined ? Number(data.tokens.remaining) : null;
+    return { configured: true, valid: true, mode, balanceUsd, tokensRemaining };
+  } catch {
+    return { configured: true, valid: false, mode: 'unknown', balanceUsd: 0, tokensRemaining: null };
+  }
+}
+
+router.get('/keys/issuance-capabilities', async (_req: AuthRequest, res: Response) => {
+  try {
+    const [scalemax, opusMax] = await Promise.all([
+      prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } }),
+      prisma.vendorProvider.findFirst({ where: { OR: [{ slug: 'opus_max' }, { name: { contains: 'Opus', mode: 'insensitive' } }] } }),
+    ]);
+
+    const [creditProbe, slot1Probe, slot2Probe] = scalemax
+      ? await Promise.all([
+          probeScaleMaxKeySummary(scalemax.creditApiKeyEncrypted),
+          probeScaleMaxKeySummary(scalemax.tokenApiKeyEncrypted),
+          probeScaleMaxKeySummary(scalemax.tokenApiKey2Encrypted),
+        ])
+      : [
+          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
+          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
+          { configured: false, valid: false, mode: 'unknown' as const, balanceUsd: 0, tokensRemaining: null },
+        ];
+
+    const creditReady = Boolean(scalemax && scalemax.status !== 'disabled' && creditProbe.valid && creditProbe.mode === 'credit' && creditProbe.balanceUsd > 0.01);
+    const creditReason = !scalemax
+      ? 'ScaleMax provider is not configured.'
+      : !creditProbe.configured
+      ? 'No ScaleMax Credit master key configured (Slot #3).'
+      : !creditProbe.valid
+      ? 'ScaleMax Credit master key failed upstream check.'
+      : creditProbe.mode !== 'credit'
+      ? 'Active Credit slot holds a Token key, not a Credit key.'
+      : creditProbe.balanceUsd <= 0.01
+      ? `ScaleMax Credit master key has $${creditProbe.balanceUsd.toFixed(2)} remaining. Top up with vendor first.`
+      : null;
+
+    const fundedTokenSlot = [slot1Probe, slot2Probe].find((p) => p.valid && p.mode === 'token' && p.balanceUsd > 0.01);
+    const anyTokenConfigured = [slot1Probe, slot2Probe].some((p) => p.configured && p.mode === 'token');
+    const tokenReady = Boolean(scalemax && scalemax.status !== 'disabled' && fundedTokenSlot);
+    const tokenBalanceUsd = fundedTokenSlot?.balanceUsd ?? 0;
+    const tokenReason = !scalemax
+      ? 'ScaleMax provider is not configured.'
+      : !anyTokenConfigured
+      ? 'No ScaleMax Token master key configured (Slots #1/#2).'
+      : !fundedTokenSlot
+      ? 'ScaleMax Token master key has $0.00 remaining. Top up with vendor before issuing Token keys.'
+      : null;
+
+    const opusConfigured = Boolean(opusMax && opusMax.status !== 'disabled' && (opusMax.masterApiKeyEncrypted || process.env.OPUS_MAX_API_KEY));
+    const windowReason = !opusMax
+      ? 'Opus Max provider is not configured.'
+      : opusMax.status === 'disabled'
+      ? 'Opus Max provider is disabled.'
+      : !opusConfigured
+      ? 'Opus Max 5h Rolling master key is not configured.'
+      : null;
+
+    res.json({
+      success: true,
+      capabilities: {
+        credit: {
+          ready: creditReady,
+          providerId: scalemax?.id || null,
+          providerName: 'ScaleMax',
+          availableBalanceUsd: Number(creditProbe.balanceUsd.toFixed(2)),
+          reason: creditReason,
+          supportedFamilies: ['all', 'claude', 'openai', 'local'],
+        },
+        token: {
+          ready: tokenReady,
+          providerId: scalemax?.id || null,
+          providerName: 'ScaleMax',
+          availableBalanceUsd: Number(tokenBalanceUsd.toFixed(2)),
+          reason: tokenReason,
+          supportedFamilies: ['all', 'claude', 'openai', 'local'],
+        },
+        window: {
+          ready: opusConfigured,
+          providerId: opusMax?.id || null,
+          providerName: 'Opus Max',
+          availableBalanceUsd: null,
+          reason: windowReason,
+          supportedFamilies: ['claude', 'openai'],
+        },
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: { message: err.message } });
+  }
+});
+
 router.post('/keys', async (req: AuthRequest, res: Response) => {
   const {
     name,
@@ -3611,8 +3732,63 @@ router.post('/keys', async (req: AuthRequest, res: Response) => {
     const isCredit = finalBillingType === 'credit';
     const initialCreditBalance = isCredit ? Number(creditBalanceUsd || 0) : 0;
 
+    // Auto-select appropriate upstream provider & enforce live master key funding checks
+    let resolvedProviderId = providerId && providerId !== 'auto' ? providerId : undefined;
+    if (!resolvedProviderId) {
+      if (finalBillingType === 'credit' || finalBillingType === 'token') {
+        const scalemax = await prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } });
+        resolvedProviderId = scalemax?.id;
+      } else {
+        const opusMax = await prisma.vendorProvider.findFirst({
+          where: { OR: [{ slug: 'opus_max' }, { name: { contains: 'Opus', mode: 'insensitive' } }] },
+        });
+        resolvedProviderId = opusMax?.id;
+      }
+    }
+
+    if (finalBillingType === 'credit') {
+      const scalemax = await prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } });
+      const creditProbe = await probeScaleMaxKeySummary(scalemax?.creditApiKeyEncrypted);
+      if (!creditProbe.configured || !creditProbe.valid || creditProbe.mode !== 'credit') {
+        return res.status(400).json({
+          error: { message: 'Cannot issue Credit key: no active ScaleMax Credit master key is configured.' },
+        });
+      }
+      if (creditProbe.balanceUsd <= 0.01) {
+        return res.status(400).json({
+          error: { message: `Cannot issue Credit key: ScaleMax Credit master key has $${creditProbe.balanceUsd.toFixed(2)} remaining. Top up with vendor first.` },
+        });
+      }
+      if (initialCreditBalance > creditProbe.balanceUsd) {
+        return res.status(400).json({
+          error: { message: `Cannot issue $${initialCreditBalance.toFixed(2)} Credit key: only $${creditProbe.balanceUsd.toFixed(2)} remaining on ScaleMax Credit master key.` },
+        });
+      }
+    } else if (finalBillingType === 'token') {
+      const scalemax = await prisma.vendorProvider.findFirst({ where: { slug: 'scalemax' } });
+      const [s1, s2] = await Promise.all([
+        probeScaleMaxKeySummary(scalemax?.tokenApiKeyEncrypted),
+        probeScaleMaxKeySummary(scalemax?.tokenApiKey2Encrypted),
+      ]);
+      const fundedToken = [s1, s2].find((p) => p.valid && p.mode === 'token' && p.balanceUsd > 0.01);
+      if (!fundedToken) {
+        return res.status(400).json({
+          error: { message: 'Cannot issue Token Pack key: no funded ScaleMax Token master key available ($0.00 remaining).' },
+        });
+      }
+    } else if (finalBillingType === 'window') {
+      const opusMax = await prisma.vendorProvider.findFirst({
+        where: { OR: [{ slug: 'opus_max' }, { name: { contains: 'Opus', mode: 'insensitive' } }] },
+      });
+      if (!opusMax || opusMax.status === 'disabled' || (!opusMax.masterApiKeyEncrypted && !process.env.OPUS_MAX_API_KEY)) {
+        return res.status(400).json({
+          error: { message: 'Cannot issue 5h Rolling key: Opus Max master key is not configured or disabled.' },
+        });
+      }
+    }
+
     const keyMaterial = await generateProviderApiKey({
-      providerId: providerId || undefined,
+      providerId: resolvedProviderId,
       isTrial: Boolean(isTrial),
       keyPrefix: customKeyPrefix || undefined,
     });
@@ -4258,7 +4434,7 @@ router.get('/customers', async (req: AuthRequest, res: Response) => {
 
 // POST /admin/customers — Create persistent Customer Account
 router.post('/customers', async (req: AuthRequest, res: Response) => {
-  const { name, email, password, role = 'user', status = 'active', hasStudioAccess = false } = req.body;
+  const { name, email, phone, password, role = 'user', status = 'active', hasStudioAccess = false } = req.body;
   if (!name || !email) {
     return res.status(400).json({ error: { message: 'Customer name and email are required.' } });
   }
@@ -4278,6 +4454,7 @@ router.post('/customers', async (req: AuthRequest, res: Response) => {
         data: {
           name: name.trim(),
           email: cleanEmail,
+          phone: phone ? String(phone).trim() : null,
           passwordHash,
           role,
           status,

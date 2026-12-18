@@ -562,7 +562,7 @@ process.on('uncaughtException', (err: Error) => {
 app.listen(PORT, () => {
   console.log(`🚀 LightningDeals Backend API Gateway running on port ${PORT}`);
   try {
-    startModelSyncScheduler(12);
+    startModelSyncScheduler(1);
   } catch (err: any) {
     console.error('[ModelSync] Failed to start scheduler:', err.message);
   }

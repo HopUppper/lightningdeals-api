@@ -1,5 +1,6 @@
 import { prisma } from '../db';
 import { decryptText } from '../crypto';
+import { getCachedScaleMaxPool } from '../providers/scaleMaxPool';
 
 export interface ModelSyncResult {
   success: boolean;
@@ -534,8 +535,18 @@ export async function executeModelSync(
           OR: [{ slug: 'scalemax' }, { name: { contains: 'scalemax', mode: 'insensitive' } }],
         },
       });
-      if (scalemaxProvider?.creditApiKeyEncrypted && !activeCreditKey) {
-        activeCreditKey = decryptText(scalemaxProvider.creditApiKeyEncrypted);
+      if (!activeCreditKey && scalemaxProvider) {
+        const encCandidate =
+          scalemaxProvider.creditApiKeyEncrypted ||
+          scalemaxProvider.tokenApiKeyEncrypted ||
+          scalemaxProvider.localTokenApiKeyEncrypted;
+        if (encCandidate) {
+          activeCreditKey = decryptText(encCandidate);
+        }
+      }
+      if (!activeCreditKey) {
+        const pool = getCachedScaleMaxPool();
+        if (pool.length > 0) activeCreditKey = pool[0].rawKey;
       }
     } catch {}
 
@@ -692,20 +703,24 @@ export async function executeModelSync(
     );
 
     if (syncHistoryRecord) {
-      await prisma.modelSyncHistory
-        .update({
-          where: { id: syncHistoryRecord.id },
-          data: {
-            status: 'SUCCESS',
-            modelsDiscovered,
-            modelsAdded,
-            modelsUpdated,
-            modelsUnavailable,
-            durationMs,
-            completedAt: new Date(),
-          },
-        })
-        .catch(() => {});
+      if (trigger === 'SCHEDULED' && modelsAdded === 0 && modelsUpdated === 0 && modelsUnavailable === 0) {
+        await prisma.modelSyncHistory.delete({ where: { id: syncHistoryRecord.id } }).catch(() => {});
+      } else {
+        await prisma.modelSyncHistory
+          .update({
+            where: { id: syncHistoryRecord.id },
+            data: {
+              status: 'SUCCESS',
+              modelsDiscovered,
+              modelsAdded,
+              modelsUpdated,
+              modelsUnavailable,
+              durationMs,
+              completedAt: new Date(),
+            },
+          })
+          .catch(() => {});
+      }
     }
 
     return {

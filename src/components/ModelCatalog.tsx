@@ -87,6 +87,8 @@ export const ModelCatalog: React.FC = () => {
 
   useEffect(() => {
     fetchCatalog();
+    const timer = setInterval(fetchCatalog, 60_000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {

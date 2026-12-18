@@ -136,7 +136,147 @@ export function normalizeModelsFromCatalog(apiItems?: any[]): NormalizedModel[] 
     });
   }
 
-  return result;
+  // Also include any newly discovered live models from backend /v1/models sync
+  if (Array.isArray(apiItems)) {
+    for (const item of apiItems) {
+      const rawId = String(item?.id || '').trim();
+      if (!rawId) continue;
+      const lowerId = rawId.toLowerCase();
+      const lowerName = String(item?.display_name || rawId).toLowerCase();
+      if (
+        lowerId.startsWith('claude-3') ||
+        lowerId.includes('claude-3') ||
+        lowerName.includes('claude 3') ||
+        lowerName.includes('claude-3') ||
+        lowerId.includes('3-5-sonnet') ||
+        lowerId.includes('3-5-haiku') ||
+        lowerId.includes('3-7-sonnet') ||
+        lowerId.includes('3-opus')
+      ) {
+        continue;
+      }
+
+      const matchKey = canonicalMatchKey(rawId);
+      const alreadyIncluded = seenIds.has(lowerId) || Array.from(seenIds).some((s) => canonicalMatchKey(s) === matchKey);
+      if (alreadyIncluded) continue;
+      seenIds.add(lowerId);
+
+      const fam = String(item?.family || item?.provider || '').toLowerCase();
+      let categoryKey = 'more';
+      let providerLabel = String(item?.provider || 'Other');
+      let planTypes: PlanCategory[] = ['local_models_tokens'];
+
+      if (lowerId.includes('embed') || fam.includes('embed')) {
+        categoryKey = 'embeddings';
+        providerLabel = 'Embeddings';
+      } else if (lowerId.includes('video') || lowerId.includes('sora') || lowerId.includes('kling') || lowerId.includes('veo') || fam.includes('video')) {
+        categoryKey = 'video';
+        providerLabel = 'Video Generation';
+      } else if (lowerId.includes('image') || lowerId.includes('flux') || lowerId.includes('seedream') || lowerId.includes('imagen') || fam.includes('image')) {
+        categoryKey = 'image';
+        providerLabel = 'Image Generation';
+      } else if (lowerId.includes('claude') || lowerId.includes('fable') || fam.includes('claude') || fam.includes('anthropic')) {
+        categoryKey = 'claude';
+        providerLabel = 'Anthropic';
+        planTypes = ['claude_max_rolling', 'claude_openai_credits', 'claude_tokens'];
+      } else if (lowerId.startsWith('gpt') || /^o[134]/.test(lowerId) || lowerId.includes('codex') || fam.includes('openai')) {
+        categoryKey = 'openai';
+        providerLabel = 'OpenAI';
+        planTypes = ['claude_openai_credits', 'openai_tokens'];
+      } else if (lowerId.includes('glm') || fam.includes('zhipu')) {
+        categoryKey = 'glm';
+        providerLabel = 'Zhipu AI';
+      } else if (lowerId.includes('gemini') || fam.includes('google')) {
+        categoryKey = 'gemini';
+        providerLabel = 'Google';
+      } else if (lowerId.includes('grok') || fam.includes('xai')) {
+        categoryKey = 'grok';
+        providerLabel = 'xAI';
+      } else if (lowerId.includes('deepseek')) {
+        categoryKey = 'deepseek';
+        providerLabel = 'DeepSeek';
+      } else if (lowerId.includes('qwen')) {
+        categoryKey = 'qwen';
+        providerLabel = 'Alibaba';
+      } else if (lowerId.includes('kimi')) {
+        categoryKey = 'kimi';
+        providerLabel = 'Moonshot AI';
+      } else if (lowerId.includes('minimax')) {
+        categoryKey = 'minimax';
+        providerLabel = 'MiniMax';
+      }
+
+      const caps: string[] = ['Streaming'];
+      if (item?.supports_tools) caps.push('Tools');
+      if (item?.supports_reasoning) caps.push('Reasoning');
+      if (item?.supports_vision) caps.push('Image Input');
+
+      result.push({
+        model_id: rawId,
+        display_name: String(item?.display_name || rawId),
+        provider: providerLabel,
+        category_key: categoryKey,
+        description: String(item?.description || `${providerLabel} model available via LightningAPI.`),
+        context_window: typeof item?.context_window === 'number' && item.context_window > 0 ? item.context_window : 128000,
+        max_output: null,
+        capabilities: {
+          reasoning: Boolean(item?.supports_reasoning),
+          tools: Boolean(item?.supports_tools),
+          vision: Boolean(item?.supports_vision),
+          streaming: Boolean(item?.supports_streaming ?? true),
+          structured_output: Boolean(item?.supports_tools),
+        },
+        capability_badges: caps,
+        supported_plan_types: planTypes,
+        customer_pricing: {
+          input_price_per_1m: typeof item?.input_price_per_1m === 'number' ? item.input_price_per_1m : null,
+          output_price_per_1m: typeof item?.output_price_per_1m === 'number' ? item.output_price_per_1m : null,
+          unit: 'per 1M tokens',
+        },
+        availability_status: 'available',
+      });
+    }
+  }
+
+  return sortModelsByLatest(result);
+}
+
+export function getModelRecencyScore(m: NormalizedModel): number {
+  const id = m.model_id.toLowerCase();
+  const name = m.display_name.toLowerCase();
+  const text = `${id} ${name}`;
+
+  // Extract highest semantic version like 6.1, 5.6, 5.5, 4.7, 4.6, 4.5, 4, 3.8
+  let verScore = 0;
+  const verMatch = text.match(/(?:^|[-_\sv])(\d{1,2})[._-](\d{1,2})(?=$|[-_\s])/);
+  if (verMatch) {
+    verScore = parseInt(verMatch[1], 10) * 100 + parseInt(verMatch[2], 10);
+  } else {
+    const majorMatch = text.match(/(?:^|[-_\svo])(\d{1,2})(?=$|[-_\s])/);
+    if (majorMatch) {
+      verScore = parseInt(majorMatch[1], 10) * 100;
+    }
+  }
+
+  // Tier priority within the same version (flagships on top)
+  let tierScore = 0;
+  if (text.includes('opus')) tierScore += 40;
+  else if (text.includes('sonnet')) tierScore += 30;
+  else if (text.includes('fable')) tierScore += 20;
+  else if (text.includes('haiku')) tierScore += 10;
+  else if (text.includes('pro') || text.includes('max') || text.includes('ultra')) tierScore += 30;
+  else if (text.includes('thinking') || text.includes('r1')) tierScore += 25;
+  else if (text.includes('mini') || text.includes('flash') || text.includes('nano') || text.includes('lite')) tierScore -= 5;
+
+  return verScore * 100 + tierScore;
+}
+
+export function sortModelsByLatest(models: NormalizedModel[]): NormalizedModel[] {
+  return [...models].sort((a, b) => {
+    const diff = getModelRecencyScore(b) - getModelRecencyScore(a);
+    if (diff !== 0) return diff;
+    return a.display_name.localeCompare(b.display_name);
+  });
 }
 
 export function getCompatibleCategoriesForModels(selectedModels: NormalizedModel[]): PlanCategory[] {

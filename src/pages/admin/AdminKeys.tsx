@@ -291,13 +291,26 @@ export const AdminKeys: React.FC = () => {
     setModalError(null);
 
     try {
-      let finalAllowedFamilies = 'all';
-      if (modelScope === 'claude') {
-        finalAllowedFamilies = JSON.stringify(['claude']);
-      } else if (modelScope === 'openai') {
-        finalAllowedFamilies = JSON.stringify(['openai']);
-      } else if (modelScope === 'local') {
-        finalAllowedFamilies = JSON.stringify(['local', 'deepseek', 'gemini', 'grok', 'glm', 'minimax', 'kimi', 'qwen']);
+      let finalAllowedFamilies: string = JSON.stringify(['claude', 'openai']);
+      let resolvedProviderId: string | undefined = selectedProvider || undefined;
+      if (billingType === 'credit') {
+        finalAllowedFamilies = JSON.stringify(['claude', 'openai']);
+        resolvedProviderId = issuanceCaps?.credit?.providerId || resolvedProviderId;
+      } else if (billingType === 'window') {
+        if (modelScope === 'openai') {
+          finalAllowedFamilies = JSON.stringify(['openai']);
+          const lotus = providers.find((p) => p.slug?.toLowerCase().includes('lotus') || p.name?.toLowerCase().includes('lotus'));
+          resolvedProviderId = lotus?.id || resolvedProviderId;
+        } else {
+          finalAllowedFamilies = JSON.stringify(['claude']);
+          resolvedProviderId = issuanceCaps?.window?.providerId || resolvedProviderId;
+        }
+      } else if (billingType === 'token') {
+        resolvedProviderId = issuanceCaps?.token?.providerId || resolvedProviderId;
+        finalAllowedFamilies =
+          modelScope === 'local'
+            ? JSON.stringify(['local', 'deepseek', 'gemini', 'grok', 'glm', 'minimax', 'kimi', 'qwen'])
+            : JSON.stringify(['claude']);
       }
 
       const res = await adminFetch('/api/admin/keys', {
@@ -305,7 +318,7 @@ export const AdminKeys: React.FC = () => {
         body: JSON.stringify({
           name: keyName,
           userId: selectedUser || null,
-          providerId: selectedProvider || undefined,
+          providerId: resolvedProviderId,
           billingType,
           creditBalanceUsd: billingType === 'credit' ? Number(creditBalanceUsd || 0) : undefined,
           tokenLimit: billingType !== 'credit' ? tokenAllowance : undefined,
@@ -948,7 +961,7 @@ export const AdminKeys: React.FC = () => {
                           setBillingType('credit');
                           setPlan('Claude + OpenAI Credits ($7.00 USD)');
                           setSelectedProvider(issuanceCaps?.credit?.providerId || '');
-                          setModelScope('all');
+                          setModelScope('claude_openai');
                         }}
                         className={`p-2.5 rounded-control border text-left transition-all ${
                           billingType === 'credit'
@@ -1005,10 +1018,10 @@ export const AdminKeys: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setBillingType('token');
-                          setPlan('Local 100M Token Pack');
+                          setPlan('Claude Token Pack');
                           setTokenAllowance('100000000');
                           setSelectedProvider(issuanceCaps?.token?.providerId || '');
-                          setModelScope('all');
+                          setModelScope('claude');
                         }}
                         className={`p-2.5 rounded-control border text-left transition-all ${
                           billingType === 'token'
@@ -1162,20 +1175,73 @@ export const AdminKeys: React.FC = () => {
                     );
                   })()}
 
-                  {/* 5. Model Scope Permissions */}
-                  <div>
-                    <label className="block text-xs font-semibold text-fg mb-1">Ecosystem & Model Permissions</label>
-                    <select
-                      value={modelScope}
-                      onChange={(e) => setModelScope(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-bg border border-border rounded-control focus:outline-none focus:border-accent text-fg font-medium"
-                    >
-                      <option value="all">Universal (All Models: Claude, OpenAI, Local Models)</option>
-                      <option value="claude">Claude Frontier Only (Sonnet 5.5, Opus 5.5, Sonnet 5, Fable 5)</option>
-                      <option value="openai">OpenAI Frontier Only (GPT-6 Luna, GPT-6.1 Sol, o1, o3-mini)</option>
-                      <option value="local">Local Models Only (DeepSeek V3/R1, Grok, Qwen, GLM)</option>
-                    </select>
-                  </div>
+                  {/* 5. Automatic Plan-Driven Ecosystem & Provider Selection */}
+                  {billingType === 'credit' ? (
+                    <div className="px-3 py-2 rounded-control bg-bg border border-border flex items-center justify-between text-xs">
+                      <span className="font-semibold text-fg">Authorized Models</span>
+                      <span className="font-mono font-bold text-violet-700">Claude + OpenAI (Automatic)</span>
+                    </div>
+                  ) : billingType === 'window' ? (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-fg">Rolling Plan Source</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setModelScope('claude'); setPlan('Claude Max 20x (20M / 5h)'); }}
+                          className={`p-2.5 rounded-control border text-left transition-all ${
+                            modelScope !== 'openai'
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-bg text-fg border-border hover:bg-subtle'
+                          }`}
+                        >
+                          <div className="font-bold text-xs">OpusMax (Claude)</div>
+                          <div className="text-[10px] opacity-80">Claude 5h Rolling Window</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setModelScope('openai'); setPlan('Codex 5h Rolling'); }}
+                          className={`p-2.5 rounded-control border text-left transition-all ${
+                            modelScope === 'openai'
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-bg text-fg border-border hover:bg-subtle'
+                          }`}
+                        >
+                          <div className="font-bold text-xs">LotusAI (Codex)</div>
+                          <div className="text-[10px] opacity-80">Codex / OpenAI 5h Rolling</div>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-fg">Token Pack Type</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setModelScope('claude'); setPlan('Claude Token Pack'); }}
+                          className={`p-2.5 rounded-control border text-left transition-all ${
+                            modelScope !== 'local'
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-bg text-fg border-border hover:bg-subtle'
+                          }`}
+                        >
+                          <div className="font-bold text-xs">Claude Token Pack</div>
+                          <div className="text-[10px] opacity-80">Claude Models Only</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setModelScope('local'); setPlan('Local Models Token Pack'); }}
+                          className={`p-2.5 rounded-control border text-left transition-all ${
+                            modelScope === 'local'
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-bg text-fg border-border hover:bg-subtle'
+                          }`}
+                        >
+                          <div className="font-bold text-xs">Local Models Token Pack</div>
+                          <div className="text-[10px] opacity-80">DeepSeek, Grok, Qwen, GLM</div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* 6. Rate Limits & Expiry */}
                   <div className="grid grid-cols-2 gap-3">

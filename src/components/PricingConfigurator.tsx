@@ -287,12 +287,12 @@ export const PricingConfigurator: React.FC = () => {
         {/* Left Column: Step (1) & Step (2) Cards */}
         <div className="lg:col-span-8 space-y-6 min-w-0">
           {/* STEP 1 Card */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs space-y-5">
+          <section className="rounded-2xl border-2 border-[#18181B] bg-white p-5 sm:p-7 shadow-[4px_4px_0_0_#18181B] space-y-5">
             <div className="flex items-center gap-3">
-              <span className="w-7 h-7 rounded-full bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-full bg-[#18181B] text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
                 1
               </span>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#18181B]">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
                 Which models will you use most?
               </h2>
             </div>
@@ -317,8 +317,8 @@ export const PricingConfigurator: React.FC = () => {
                       !isCompatible
                         ? 'opacity-45 cursor-not-allowed border-zinc-200 bg-zinc-50'
                         : isSelected
-                        ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/50 shadow-xs cursor-pointer'
-                        : 'border-zinc-200 bg-white hover:border-zinc-300 cursor-pointer'
+                        ? 'border-2 border-[#18181B] bg-[#F5F3FF] shadow-[3px_3px_0_0_#18181B] cursor-pointer'
+                        : 'border-zinc-300 bg-[#FAF9F7] hover:border-[#18181B] hover:bg-white cursor-pointer'
                     }`}
                   >
                     <div className="space-y-1">
@@ -345,14 +345,14 @@ export const PricingConfigurator: React.FC = () => {
           </section>
 
           {/* STEP 2 Card */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7 shadow-xs space-y-5">
+          <section className="rounded-2xl border-2 border-[#18181B] bg-white p-5 sm:p-7 shadow-[4px_4px_0_0_#18181B] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-[#6D28D9] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#18181B] text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
                   2
                 </span>
                 <div>
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#18181B]">
+                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
                     Pick a size
                   </h2>
                   <p className="text-xs text-[#52525B]">{selectedCategoryMeta.label}</p>
@@ -360,13 +360,13 @@ export const PricingConfigurator: React.FC = () => {
               </div>
 
               {hasAnnualOption && !hasIncompatibility && (
-                <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-[#F8F8FA] p-1 self-start sm:self-auto">
+                <div className="inline-flex items-center rounded-xl border border-zinc-300 bg-[#FAF9F7] p-1 self-start sm:self-auto">
                   <button
                     type="button"
                     onClick={() => setBillingPeriod('monthly')}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                       effectiveBillingPeriod === 'monthly'
-                        ? 'bg-white text-[#18181B] shadow-2xs border border-zinc-200'
+                        ? 'bg-[#18181B] text-white'
                         : 'text-[#52525B] hover:text-[#18181B]'
                     }`}
                   >
@@ -375,9 +375,9 @@ export const PricingConfigurator: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setBillingPeriod('yearly')}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                       effectiveBillingPeriod === 'yearly'
-                        ? 'bg-white text-[#18181B] shadow-2xs border border-zinc-200'
+                        ? 'bg-[#18181B] text-white'
                         : 'text-[#52525B] hover:text-[#18181B]'
                     }`}
                   >
@@ -523,8 +523,8 @@ export const PricingConfigurator: React.FC = () => {
 
         {/* Right Sticky Column: "Your order" Summary Card */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 min-w-0">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-5">
-            <h2 className="font-display text-lg font-bold text-[#18181B]">
+          <div className="rounded-2xl border-2 border-[#18181B] bg-white p-6 shadow-[4px_4px_0_0_#18181B] space-y-5">
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
               Your order
             </h2>
 
@@ -574,7 +574,7 @@ export const PricingConfigurator: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleProceedToCheckout}
-                      className="w-full py-3 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="ax-pill-accent w-full justify-center py-3.5 text-sm"
                     >
                       <span>Proceed to Checkout</span>
                       <ArrowRight className="w-4 h-4" />
@@ -609,7 +609,7 @@ export const PricingConfigurator: React.FC = () => {
             <ul className="pt-3 border-t border-zinc-100 space-y-2.5 text-xs text-[#52525B]">
               <li className="flex items-start gap-2">
                 <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />
-                <span>Pay with UPI and cards via PayU on their secure page</span>
+                <span>Direct WhatsApp activation available while online gateway is in maintenance</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-3.5 h-3.5 text-[#6D28D9] shrink-0 mt-0.5" />

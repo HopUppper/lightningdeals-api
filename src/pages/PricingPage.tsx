@@ -9,13 +9,13 @@ import { MERCHANT_IDENTITY } from '../config/merchant';
 
 export const PricingPage: React.FC = () => {
   return (
-    <div className="min-h-screen bg-[#F8F8FA] text-[#18181B] flex flex-col font-sans antialiased selection:bg-violet-500/15 selection:text-violet-900">
+    <div className="min-h-screen bg-[#FAF9F7] text-[#18181B] flex flex-col font-sans antialiased selection:bg-violet-500/15 selection:text-violet-900">
       <SiteHeader />
 
       <main className="flex-1">
-        {/* Clean Editorial Intro + Interactive Configurator */}
-        <section className="py-10 sm:py-14">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+        {/* Hero — Matches Homepage, /models & /how-it-works */}
+        <section className="border-b-2 border-[#18181B] ax-bg-grid py-10 sm:py-12">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
               <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.06] text-[#18181B]">
                 Tell us what you run.
@@ -26,13 +26,21 @@ export const PricingPage: React.FC = () => {
                 Pick your models and a plan size. The exact total shows before you pay. Nothing auto-renews.
               </p>
             </div>
+            <Link to="/models" className="ax-pill-secondary px-5 py-2.5 text-xs sm:text-sm shrink-0">
+              <span>Explore All Models</span>
+            </Link>
+          </div>
+        </section>
 
+        {/* Interactive Configurator on #F3F2EF */}
+        <section className="py-10 sm:py-14 bg-[#F3F2EF] border-b-2 border-[#18181B]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <PricingConfigurator />
           </div>
         </section>
 
         {/* Service & Delivery Transparency */}
-        <section className="py-12 border-t border-zinc-200 bg-white">
+        <section className="py-12 sm:py-14 bg-[#FAF9F7]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
             <div className="space-y-1">
               <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#18181B] tracking-tight">
@@ -44,7 +52,7 @@ export const PricingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
-              <div className="p-4 rounded-xl bg-[#F8F8FA] border border-zinc-200 space-y-2">
+              <div className="p-5 rounded-2xl bg-white border-2 border-[#18181B] shadow-[4px_4px_0_0_#18181B] space-y-2">
                 <div className="flex items-center gap-2 font-bold text-[#18181B]">
                   <Clock className="w-4 h-4 text-[#6D28D9]" />
                   <span>Plan Types &amp; Validity</span>
@@ -54,7 +62,7 @@ export const PricingPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F8F8FA] border border-zinc-200 space-y-2">
+              <div className="p-5 rounded-2xl bg-white border-2 border-[#18181B] shadow-[4px_4px_0_0_#18181B] space-y-2">
                 <div className="flex items-center gap-2 font-bold text-[#18181B]">
                   <Key className="w-4 h-4 text-[#6D28D9]" />
                   <span>Activation &amp; Digital Delivery</span>
@@ -64,7 +72,7 @@ export const PricingPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F8F8FA] border border-zinc-200 space-y-2">
+              <div className="p-5 rounded-2xl bg-white border-2 border-[#18181B] shadow-[4px_4px_0_0_#18181B] space-y-2">
                 <div className="flex items-center gap-2 font-bold text-[#18181B]">
                   <LifeBuoy className="w-4 h-4 text-[#6D28D9]" />
                   <span>Support &amp; Refund Protection</span>

@@ -940,8 +940,17 @@ export async function getAllActivePlansAsync(): Promise<ServerPlan[]> {
           displayOrder: p.sortOrder,
           planType: (p.planType as any) || 'window',
           planCategory: (p.planCategory as any) || (p.planType === 'window' ? 'claude_max_rolling' : p.planType === 'credit' ? 'claude_openai_credits' : 'claude_tokens'),
-          creditMultiplier: p.creditMultiplier !== null && p.creditMultiplier !== undefined ? Number(p.creditMultiplier) : (p.planType === 'credit' ? 7.0 : undefined),
-          creditAmountInr: p.creditAmountInr !== null && p.creditAmountInr !== undefined ? Number(p.creditAmountInr) : (p.creditMultiplier ? Number(p.priceInr) * Number(p.creditMultiplier) : undefined),
+          creditMultiplier: (() => {
+            const usd = p.creditAmountUsd !== null && p.creditAmountUsd !== undefined ? Number(p.creditAmountUsd) : undefined;
+            const dyn = computeDynamicCreditMultiplier(Number(p.priceInr), usd);
+            if (dyn !== undefined) return dyn;
+            return p.creditMultiplier !== null && p.creditMultiplier !== undefined ? Number(p.creditMultiplier) : undefined;
+          })(),
+          creditAmountInr: (() => {
+            const usd = p.creditAmountUsd !== null && p.creditAmountUsd !== undefined ? Number(p.creditAmountUsd) : undefined;
+            if (usd && usd > 0) return Number((usd * 100).toFixed(2));
+            return p.creditAmountInr !== null && p.creditAmountInr !== undefined ? Number(p.creditAmountInr) : (p.creditMultiplier ? Number(p.priceInr) * Number(p.creditMultiplier) : undefined);
+          })(),
           creditBalanceDenomination: p.creditBalanceDenomination || 'INR',
           supplierCostInr: p.supplierCostInr !== null && p.supplierCostInr !== undefined ? Number(p.supplierCostInr) : undefined,
           supplierCostUsd: p.supplierCostUsd !== null && p.supplierCostUsd !== undefined ? Number(p.supplierCostUsd) : undefined,
@@ -1025,7 +1034,12 @@ export async function getPlanByIdAsync(planId: string): Promise<ServerPlan | nul
         displayOrder: dbPlan.sortOrder,
         planType: (dbPlan.planType as any) || 'window',
         planCategory: (dbPlan.planCategory as any) || (dbPlan.planType === 'window' ? 'claude_max_rolling' : dbPlan.planType === 'credit' ? 'claude_openai_credits' : 'claude_tokens'),
-        creditMultiplier: dbPlan.creditMultiplier !== null && dbPlan.creditMultiplier !== undefined ? Number(dbPlan.creditMultiplier) : (dbPlan.planType === 'credit' ? 7.0 : undefined),
+        creditMultiplier: (() => {
+          const usd = dbPlan.creditAmountUsd !== null && dbPlan.creditAmountUsd !== undefined ? Number(dbPlan.creditAmountUsd) : undefined;
+          const dyn = computeDynamicCreditMultiplier(Number(dbPlan.priceInr), usd);
+          if (dyn !== undefined) return dyn;
+          return dbPlan.creditMultiplier !== null && dbPlan.creditMultiplier !== undefined ? Number(dbPlan.creditMultiplier) : undefined;
+        })(),
         creditAmountUsd: dbPlan.creditAmountUsd !== null && dbPlan.creditAmountUsd !== undefined ? Number(dbPlan.creditAmountUsd) : undefined,
         bonusCreditsUsd: dbPlan.bonusCreditsUsd !== null && dbPlan.bonusCreditsUsd !== undefined ? Number(dbPlan.bonusCreditsUsd) : undefined,
         bonusTokens: dbPlan.bonusTokens !== null && dbPlan.bonusTokens !== undefined ? BigInt(dbPlan.bonusTokens) : undefined,
@@ -1038,6 +1052,12 @@ export async function getPlanByIdAsync(planId: string): Promise<ServerPlan | nul
   }
 
   return getPlanById(planId);
+}
+
+export function computeDynamicCreditMultiplier(priceInr: number, creditAmountUsd?: number | null): number | undefined {
+  if (!creditAmountUsd || creditAmountUsd <= 0 || !priceInr || priceInr <= 0) return undefined;
+  const originalCreditsInr = creditAmountUsd * 100; // ₹100 per $1 USD baseline
+  return Math.round((originalCreditsInr / priceInr) * 10) / 10;
 }
 
 export function getPlanById(planId: string): ServerPlan | null {

@@ -1,8 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, Clock, Coins, Check, Zap } from 'lucide-react';
+import { usePlans, getCreditMultiplierStats } from '../../context/PlansContext';
 
 export const PricingTeaserCard: React.FC = () => {
+  const { plans } = usePlans();
+  const creditStats = getCreditMultiplierStats(plans);
+  const starterCreditPlan = plans
+    .filter((p) => p.planType === 'credit' && p.enabled !== false)
+    .sort((a, b) => a.priceInr - b.priceInr)[0];
+  const starterPrice = starterCreditPlan?.priceInr ?? 100;
+  const starterUsd = starterCreditPlan?.creditAmountUsd ?? 7;
+
   return (
     <section className="py-16 sm:py-20 bg-[#fafaf9] border-b border-zinc-200">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
@@ -17,7 +26,7 @@ export const PricingTeaserCard: React.FC = () => {
             Choose the plan that fits your workflow.
           </h2>
           <p className="text-sm sm:text-base text-zinc-600 leading-relaxed">
-            Whether you want continuous 5-hour rolling pool refills for nonstop coding, pay-as-you-go credit deposits with 7x purchasing value, or fixed non-expiring token packs.
+            Whether you want continuous 5-hour rolling pool refills for nonstop coding, pay-as-you-go credit deposits with {creditStats.upToLabel} purchasing value, or fixed non-expiring token packs.
           </p>
         </div>
 
@@ -84,7 +93,7 @@ export const PricingTeaserCard: React.FC = () => {
                 <span className="text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                   Most Popular
                 </span>
-                <span className="text-xs font-bold text-violet-600">7x Purchasing Value</span>
+                <span className="text-xs font-bold text-violet-600">{creditStats.rangeLabel} Purchasing Value</span>
               </div>
 
               <div>
@@ -92,14 +101,14 @@ export const PricingTeaserCard: React.FC = () => {
                   API Credit Wallet
                 </h3>
                 <p className="text-xs text-zinc-600 mt-1 leading-relaxed">
-                  Deposit funds in INR and unlock up to 7x in usage credits. Spend at each model's standard rate.
+                  Deposit funds in INR and unlock {creditStats.upToLabel} in usage credits. Spend at each model's standard rate.
                 </p>
               </div>
 
               <div className="space-y-2 text-xs text-zinc-800">
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Deposit ₹100 → Get $7.00 USD in API Credits</span>
+                  <span>Deposit ₹{starterPrice.toLocaleString('en-IN')} → Get ${starterUsd.toFixed(2)} USD in API Credits</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -115,7 +124,7 @@ export const PricingTeaserCard: React.FC = () => {
             <div className="pt-4 border-t border-zinc-100 flex items-center justify-between">
               <div>
                 <span className="text-xs text-zinc-500 block">Starting from</span>
-                <span className="text-2xl font-bold text-zinc-950">₹100<span className="text-xs text-zinc-500 font-normal"> ($7 USD value)</span></span>
+                <span className="text-2xl font-bold text-zinc-950">₹{starterPrice.toLocaleString('en-IN')}<span className="text-xs text-zinc-500 font-normal"> (${starterUsd} USD value)</span></span>
               </div>
               <Link
                 to="/pricing?tab=credits"

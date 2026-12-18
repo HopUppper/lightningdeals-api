@@ -6948,6 +6948,18 @@ router.put('/plans-catalog/:id', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ error: { message: 'Plan not found.' } });
     }
 
+    const effectivePriceInr = priceInr !== undefined ? Number(priceInr) : existing.priceInr;
+    const effectivePlanType = planType !== undefined ? planType : existing.planType;
+    const effectiveCreditUsd = creditAmountUsd !== undefined ? Number(creditAmountUsd) : existing.creditAmountUsd;
+    const autoCreditInr =
+      effectivePlanType === 'credit' && effectiveCreditUsd && effectiveCreditUsd > 0
+        ? Number((effectiveCreditUsd * 100).toFixed(2))
+        : undefined;
+    const autoCreditMultiplier =
+      effectivePlanType === 'credit' && effectiveCreditUsd && effectiveCreditUsd > 0 && effectivePriceInr > 0
+        ? Math.round(((effectiveCreditUsd * 100) / effectivePriceInr) * 10) / 10
+        : undefined;
+
     const updated = await prisma.plan.update({
       where: { id },
       data: {
@@ -6958,7 +6970,7 @@ router.put('/plans-catalog/:id', async (req: AuthRequest, res: Response) => {
         windowHours: windowHours !== undefined ? Number(windowHours) : existing.windowHours,
         validityDays: validityDays !== undefined ? Number(validityDays) : existing.validityDays,
         rateLimitRpm: rateLimitRpm !== undefined ? Number(rateLimitRpm) : existing.rateLimitRpm,
-        priceInr: priceInr !== undefined ? Number(priceInr) : existing.priceInr,
+        priceInr: effectivePriceInr,
         originalPriceInr: originalPriceInr !== undefined ? (originalPriceInr ? Number(originalPriceInr) : null) : existing.originalPriceInr,
         annualPriceInr: annualPriceInr !== undefined ? (annualPriceInr ? Number(annualPriceInr) : null) : existing.annualPriceInr,
         annualOriginalPriceInr: annualOriginalPriceInr !== undefined ? (annualOriginalPriceInr ? Number(annualOriginalPriceInr) : null) : existing.annualOriginalPriceInr,
@@ -6971,8 +6983,12 @@ router.put('/plans-catalog/:id', async (req: AuthRequest, res: Response) => {
         sortOrder: sortOrder !== undefined ? Number(sortOrder) : existing.sortOrder,
         ...(planCategory !== undefined && { planCategory }),
         ...(planType !== undefined && { planType }),
-        ...(creditMultiplier !== undefined && { creditMultiplier: Number(creditMultiplier) }),
-        ...(creditAmountInr !== undefined && { creditAmountInr: Number(creditAmountInr) }),
+        ...(autoCreditMultiplier !== undefined
+          ? { creditMultiplier: autoCreditMultiplier }
+          : creditMultiplier !== undefined && { creditMultiplier: Number(creditMultiplier) }),
+        ...(autoCreditInr !== undefined
+          ? { creditAmountInr: autoCreditInr }
+          : creditAmountInr !== undefined && { creditAmountInr: Number(creditAmountInr) }),
         ...(creditAmountUsd !== undefined && { creditAmountUsd: Number(creditAmountUsd) }),
         ...(creditBalanceDenomination !== undefined && { creditBalanceDenomination }),
         ...(supplierCostInr !== undefined && { supplierCostInr: Number(supplierCostInr) }),

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, Zap, ArrowRight, CheckCircle2, Clock, Activity, Gift, CreditCard, RefreshCw, AlertCircle, ShoppingBag, Sparkles, Copy, Check, Cpu, Coins, DollarSign, Info, Layers } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { computeDynamicCreditMultiplier, getCreditMultiplierStats } from '../../context/PlansContext';
 import { userFetch } from '../../utils/api';
 import { CheckoutModal } from '../../components/CheckoutModal';
 import { ApiKeyRevealModal } from '../../components/ApiKeyRevealModal';
@@ -13,6 +14,12 @@ export const UserPlan: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [trialStatus, setTrialStatus] = useState<any>(null);
   const [availablePlans, setAvailablePlans] = useState<any[]>([]);
+  const creditStats = getCreditMultiplierStats(availablePlans);
+  const starterCreditPlan = availablePlans
+    .filter((p) => p.planType === 'credit' && p.enabled !== false)
+    .sort((a, b) => a.priceInr - b.priceInr)[0];
+  const starterCreditPrice = starterCreditPlan?.priceInr ?? 100;
+  const starterCreditUsd = starterCreditPlan?.creditAmountUsd ?? 7;
   const [loading, setLoading] = useState(true);
   const [claimingTrial, setClaimingTrial] = useState(false);
   const [trialError, setTrialError] = useState<string | null>(null);
@@ -437,7 +444,7 @@ export const UserPlan: React.FC = () => {
               </p>
               <p className="text-[10px] text-[#64607d]">
                 {activeSub.billingType === 'credit'
-                  ? '7x Value Multiplier • Pay-as-you-go'
+                  ? 'Value-Multiplied • Pay-as-you-go'
                   : `Restores 100% tokens every ${activeSub.quotaWindowHours || 5}h`}
               </p>
             </div>
@@ -580,7 +587,7 @@ export const UserPlan: React.FC = () => {
                   Local & Open Weights
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">
-                  7x Multiplier
+                  {creditStats.rangeLabel} Multiplier
                 </span>
               </div>
               <p className="text-[11px] text-[#64607d]">DeepSeek V3, Grok 3, Gemini 2.5, and many more... High-throughput wholesale economy.</p>
@@ -625,7 +632,7 @@ export const UserPlan: React.FC = () => {
               <DollarSign className="w-3.5 h-3.5" />
               <span>Usage Credits</span>
               <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300">
-                7x Value
+                {creditStats.rangeLabel} Value
               </span>
             </button>
 
@@ -664,11 +671,11 @@ export const UserPlan: React.FC = () => {
             <div className="flex items-center gap-3">
               <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
               <div>
-                <strong className="text-amber-300">{selectedFamily === 'claude' ? 'Claude API Credits' : selectedFamily === 'openai' ? 'OpenAI API Credits' : 'Local Models API Credits'} (7x Multiplier):</strong> Deposit funds in INR and unlock up to 7x–8.75x in API Credits (e.g. Pay ₹100 → Receive $7.00 USD in Credits). Atomically deducted per token at published USD rates. Dedicated access to {selectedFamily === 'claude' ? 'Claude' : selectedFamily === 'openai' ? 'OpenAI' : 'Local'} models. 365-day validity.
+                <strong className="text-amber-300">{selectedFamily === 'claude' ? 'Claude API Credits' : selectedFamily === 'openai' ? 'OpenAI API Credits' : 'Local Models API Credits'} ({creditStats.rangeLabel} Multiplier):</strong> Deposit funds in INR and unlock {creditStats.rangeLabel} in API Credits (e.g. Pay ₹{starterCreditPrice.toLocaleString('en-IN')} → Receive ${starterCreditUsd.toFixed(2)} USD in Credits). Atomically deducted per token at published USD rates. Dedicated access to {selectedFamily === 'claude' ? 'Claude' : selectedFamily === 'openai' ? 'OpenAI' : 'Local'} models. 365-day validity.
               </div>
             </div>
             <span className="font-mono text-amber-300 text-[11px] shrink-0 font-bold bg-white/10 px-2.5 py-1 rounded-lg">
-              Pay ₹100 → Get $7.00 Credits
+              Pay ₹{starterCreditPrice.toLocaleString('en-IN')} → Get ${starterCreditUsd.toFixed(2)} Credits
             </span>
           </div>
         )}
@@ -824,12 +831,15 @@ export const UserPlan: React.FC = () => {
                           <div className="text-[9px] text-violet-700 uppercase font-bold tracking-wider">PER 5-HOUR WINDOW</div>
                         </>
                       )}
-                      {selectedBillingMode === 'credit' && (
+                      {selectedBillingMode === 'credit' && (() => {
+                        const dynMult = computeDynamicCreditMultiplier(p.priceInr, p.creditAmountUsd) ?? p.creditMultiplier ?? 1;
+                        return (
                         <>
-                          <div className="text-base font-bold text-[#1e1b2e]">${Number(p.creditAmountUsd || ((p.priceInr * (p.creditMultiplier || 7.0)) / 100)).toFixed(2)} CREDITS</div>
-                          <div className="text-[9px] text-amber-600 uppercase font-bold tracking-wider">{p.creditMultiplier || 7.0}x MULTIPLIER</div>
+                          <div className="text-base font-bold text-[#1e1b2e]">${Number(p.creditAmountUsd || ((p.priceInr * dynMult) / 100)).toFixed(2)} CREDITS</div>
+                          <div className="text-[9px] text-amber-600 uppercase font-bold tracking-wider">{dynMult}x MULTIPLIER</div>
                         </>
-                      )}
+                        );
+                      })()}
                       {selectedBillingMode === 'token' && (
                         <>
                           <div className="text-base font-bold text-[#1e1b2e]">{allowanceMillions}M TOKENS</div>

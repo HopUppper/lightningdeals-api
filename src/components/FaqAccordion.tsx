@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { usePlans, getCreditMultiplierStats } from '../context/PlansContext';
 
 export const FaqAccordion: React.FC = () => {
+  const { plans } = usePlans();
+  const creditStats = getCreditMultiplierStats(plans);
   const faqs = [
     {
       question: 'What is LightningAPI in simple terms?',
@@ -10,7 +13,7 @@ export const FaqAccordion: React.FC = () => {
     },
     {
       question: 'What are the 3 billing architectures available?',
-      answer: 'We provide 3 distinct billing modes: (1) 5-Hour Continuous Rolling Pool Refills (Claude exclusive, replenishes 5M to 100M tokens continuously every 5 hours), (2) Pay-As-You-Go Credits (deposit in INR and receive up to 7x–8.75x bonus purchasing power in USD credits, valid 365 days across all models), and (3) Prepaid Consumable Token Packs (fixed consumable token buckets that never reset every 5 hours).',
+      answer: `We provide 3 distinct billing modes: (1) 5-Hour Continuous Rolling Pool Refills (Claude exclusive, replenishes 5M to 100M tokens continuously every 5 hours), (2) Pay-As-You-Go Credits (deposit in INR and receive ${creditStats.rangeLabel} bonus purchasing power in USD credits, valid 365 days across all models), and (3) Prepaid Consumable Token Packs (fixed consumable token buckets that never reset every 5 hours).`,
     },
     {
       question: 'How easy is the setup? Do I need complex configuration?',

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, HelpCircle, ArrowUpRight, Search, Sparkles, Check, Clock, Coins, ShieldCheck, Zap, Terminal, Code2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { usePlans, PlanItem } from '../context/PlansContext';
+import { usePlans, PlanItem, getCreditMultiplierStats, computeDynamicCreditMultiplier } from '../context/PlansContext';
 
 interface FaqItem {
   id: string;
@@ -11,7 +11,16 @@ interface FaqItem {
   answer: string | React.ReactNode;
 }
 
-const getFaqs = (plans: PlanItem[]): FaqItem[] => [
+const getFaqs = (plans: PlanItem[]): FaqItem[] => {
+  const creditStats = getCreditMultiplierStats(plans);
+  const creditPlans = plans
+    .filter((p) => p.planType === 'credit' && p.enabled !== false)
+    .sort((a, b) => a.priceInr - b.priceInr);
+  const starterCredit = creditPlans[0];
+  const starterPrice = starterCredit?.priceInr ?? 100;
+  const starterUsd = starterCredit?.creditAmountUsd ?? 7;
+
+  return [
   // =========================================================================
   // GENERAL & ARCHITECTURE
   // =========================================================================
@@ -25,7 +34,7 @@ const getFaqs = (plans: PlanItem[]): FaqItem[] => [
           LightningAPI.pro is a high-performance, developer-first AI API gateway designed to provide reliable, low-latency access to frontier AI models—including Claude Opus 5.5, Claude Sonnet 5.5, Claude Opus 5, OpenAI o1, GPT-4o, and DeepSeek.
         </p>
         <p>
-          Instead of rigid per-seat SaaS subscriptions with sudden midday usage blockades, LightningAPI.pro gives developers <strong>three flexible billing options</strong>: continuous 5-hour rolling pool refills (Claude exclusive), pay-as-you-go credits with up to 7x–8.75x bonus purchasing power, and fixed non-expiring token packs.
+          Instead of rigid per-seat SaaS subscriptions with sudden midday usage blockades, LightningAPI.pro gives developers <strong>three flexible billing options</strong>: continuous 5-hour rolling pool refills (Claude exclusive), pay-as-you-go credits with {creditStats.rangeLabel} bonus purchasing power, and fixed non-expiring token packs.
         </p>
         <p className="text-xs text-[#78716c]">
           Drop-in compatible with Claude Code CLI, Cursor, Windsurf, VS Code (Continue/Roo Code/Cline), and the official Anthropic &amp; OpenAI SDKs.
@@ -112,7 +121,7 @@ const getFaqs = (plans: PlanItem[]): FaqItem[] => [
               <span>Pay-As-You-Go Credits</span>
             </div>
             <p className="text-[#57534e] leading-snug">
-              Universal. Deposit INR and receive up to 7x–8.75x in USD usage credits (e.g. ₹100 = $7.00 USD). Valid 365 days across all models.
+              Universal. Deposit INR and receive {creditStats.rangeLabel} in USD usage credits (e.g. ₹{starterPrice.toLocaleString('en-IN')} = ${starterUsd.toFixed(2)} USD). Valid 365 days across all models.
             </p>
           </div>
           <div className="p-3 rounded-xl bg-[#f5f2eb] border border-[#e7e5e4] space-y-1.5">
@@ -150,17 +159,22 @@ const getFaqs = (plans: PlanItem[]): FaqItem[] => [
   {
     id: 'pay-as-you-go-credits',
     category: 'billing',
-    question: 'How do the Pay-As-You-Go Credits work (e.g. the ₹100 plan)?',
+    question: `How do the Pay-As-You-Go Credits work (e.g. the ₹${starterPrice.toLocaleString('en-IN')} plan)?`,
     answer: (
       <div className="space-y-2.5">
         <p>
-          Our credit plans provide extraordinary purchasing power through bulk wholesale compute discounts:
+          Our credit plans provide multiplied purchasing power compared to standard ₹100/$1 USD rates:
         </p>
         <ul className="list-disc list-inside space-y-1 pl-1 text-[#57534e]">
-          <li><strong>₹100 Starter:</strong> Yields <strong>$7.00 USD</strong> in API usage credits (7.0x value multiplier).</li>
-          <li><strong>₹499 Growth:</strong> Yields <strong>$38.50 USD</strong> in API usage credits (7.7x value multiplier).</li>
-          <li><strong>₹1,999 Pro:</strong> Yields <strong>$160.00 USD</strong> in API usage credits (8.0x value multiplier).</li>
-          <li><strong>₹3,999 Scale:</strong> Yields <strong>$350.00 USD</strong> in API usage credits (8.75x value multiplier).</li>
+          {creditPlans.map((cp) => {
+            const mult = computeDynamicCreditMultiplier(cp.priceInr, cp.creditAmountUsd) ?? cp.creditMultiplier ?? 1;
+            const usdVal = Number(cp.creditAmountUsd || 0).toFixed(2);
+            return (
+              <li key={cp.id}>
+                <strong>₹{cp.priceInr.toLocaleString('en-IN')} {cp.displayName || cp.name}:</strong> Yields <strong>${usdVal} USD</strong> in API usage credits ({mult}x value multiplier).
+              </li>
+            );
+          })}
         </ul>
         <p>
           Credits are universally usable across Claude, OpenAI, and DeepSeek models. Token consumption is debited atomically per request based on official retail model pricing. Balance never expires for 365 days.
@@ -431,6 +445,7 @@ response = client.chat.completions.create(
     ),
   },
 ];
+};
 
 export const ElectricFaqSection: React.FC = () => {
   const { plans } = usePlans();

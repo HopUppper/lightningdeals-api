@@ -21,7 +21,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { usePlans, PlanItem } from '../../context/PlansContext';
+import { usePlans, PlanItem, getCreditMultiplierStats, computeDynamicCreditMultiplier } from '../../context/PlansContext';
 import { CheckoutModal } from '../CheckoutModal';
 
 export type ModelFamily = 'claude' | 'openai' | 'local';
@@ -31,6 +31,12 @@ export const CapacityPlans: React.FC = () => {
   const { user } = useAuth();
   const { addToCart, openCart } = useCart();
   const { plans, loading } = usePlans();
+  const creditStats = getCreditMultiplierStats(plans);
+  const starterCreditPlan = plans
+    .filter((p) => p.planType === 'credit' && p.enabled !== false)
+    .sort((a, b) => a.priceInr - b.priceInr)[0];
+  const starterPriceInr = starterCreditPlan?.priceInr ?? 100;
+  const starterCreditUsd = starterCreditPlan?.creditAmountUsd ?? 7;
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
 
@@ -157,7 +163,7 @@ export const CapacityPlans: React.FC = () => {
 
           <p className="text-base sm:text-lg text-[#68636B] leading-relaxed">
             First choose your target AI models, then pick the billing architecture that fits your workload.
-            From continuous 5-hour rolling pools to 7x credit multipliers and non-expiring token packs.
+            From continuous 5-hour rolling pools to {creditStats.rangeLabel} credit multipliers and non-expiring token packs.
           </p>
         </div>
 
@@ -256,7 +262,7 @@ export const CapacityPlans: React.FC = () => {
                   </div>
                 </div>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                  7X MULTIPLIER
+                  {creditStats.rangeLabel.toUpperCase()} MULTIPLIER
                 </span>
               </div>
               <p className="text-xs text-[#68636B] leading-relaxed">
@@ -309,7 +315,7 @@ export const CapacityPlans: React.FC = () => {
                 <DollarSign className="w-4 h-4" />
                 <span>Usage Credits</span>
                 <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300">
-                  7x Value Multiplier
+                  {creditStats.rangeLabel} Value Multiplier
                 </span>
               </button>
 
@@ -406,13 +412,13 @@ export const CapacityPlans: React.FC = () => {
               </div>
               <div className="space-y-1">
                 <div className="text-sm font-bold font-display flex items-center gap-2">
-                  <span>{selectedFamily === 'claude' ? 'Claude API Credits' : selectedFamily === 'openai' ? 'OpenAI API Credits' : 'Local Models API Credits'} — 7x Purchasing Power Multiplier</span>
+                  <span>{selectedFamily === 'claude' ? 'Claude API Credits' : selectedFamily === 'openai' ? 'OpenAI API Credits' : 'Local Models API Credits'} — {creditStats.rangeLabel} Purchasing Power Multiplier</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-400 text-neutral-950 font-bold">
-                    7X VALUE
+                    {creditStats.rangeLabel.toUpperCase()} VALUE
                   </span>
                 </div>
                 <p className="text-xs text-violet-200 leading-relaxed max-w-3xl">
-                  Deposit funds in INR and receive up to <strong>7x–8.75x</strong> value in USD API Credits (e.g. Pay ₹100 → Receive $7.00 USD in Credits).
+                  Deposit funds in INR and receive <strong>{creditStats.rangeLabel}</strong> value in USD API Credits (e.g. Pay ₹{starterPriceInr.toLocaleString('en-IN')} → Receive ${starterCreditUsd.toFixed(2)} USD in Credits).
                   Tokens are atomically deducted per request at published model rates in USD. Valid for <strong>365 full days</strong>.
                   {selectedFamily === 'claude' && ' Dedicated access for all Claude models (Opus 5.5, Sonnet 5.5, Haiku 5.5, and many more...).'}{selectedFamily === 'openai' && ' Dedicated access for all OpenAI models (o1, o3-mini, GPT-4o, and many more...).'}{selectedFamily === 'local' && ' Dedicated access for all Local & Open-Weight models (DeepSeek V3, Gemini 2.5, Grok 3, and many more...).'}
                 </p>
@@ -552,7 +558,7 @@ export const CapacityPlans: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
                     <DollarSign className="w-3.5 h-3.5" />
-                    Usage Credits (7x Multiplier)
+                    Usage Credits ({creditStats.rangeLabel} Multiplier)
                   </span>
                   <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
                     Universal
@@ -562,11 +568,11 @@ export const CapacityPlans: React.FC = () => {
                   For flexible pay-per-token spending
                 </h4>
                 <p className="text-xs text-[#68636B] leading-relaxed">
-                  Best if you want universal access across all 74 Claude, OpenAI, and DeepSeek models. Pay in INR and get up to 7x&ndash;8.75x purchasing power in USD credits. Deducts per request at true wholesale prices. Valid 365 days.
+                  Best if you want universal access across all 74 Claude, OpenAI, and DeepSeek models. Pay in INR and get {creditStats.rangeLabel} purchasing power in USD credits. Deducts per request at true wholesale prices. Valid 365 days.
                 </p>
               </div>
               <div className="pt-3 border-t border-[#E6E1E8]/70 flex items-center justify-between text-xs font-semibold">
-                <span className="text-[#191719]">From ₹100 ($7 USD)</span>
+                <span className="text-[#191719]">From ₹{starterPriceInr.toLocaleString('en-IN')} (${starterCreditUsd} USD)</span>
                 <span className="text-amber-700 inline-flex items-center gap-1">
                   {selectedBillingMode === 'credit' ? 'Active Mode' : 'Switch to this'}
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -678,10 +684,10 @@ export const CapacityPlans: React.FC = () => {
                     {selectedBillingMode === 'credit' && (
                       <>
                         <div className="text-lg font-bold text-[#191719] font-display">
-                          ${Number(plan.creditAmountUsd || ((plan.priceInr * (plan.creditMultiplier || 7.0)) / 100)).toFixed(2)} CREDITS
+                          ${Number(plan.creditAmountUsd || ((plan.priceInr * (plan.creditMultiplier || 1)) / 100)).toFixed(2)} CREDITS
                         </div>
                         <div className="text-[10px] text-amber-600 uppercase font-bold tracking-wider">
-                          {plan.creditMultiplier || 7.0}x PURCHASING MULTIPLIER
+                          {computeDynamicCreditMultiplier(plan.priceInr, plan.creditAmountUsd) ?? plan.creditMultiplier ?? 1}x PURCHASING MULTIPLIER
                         </div>
                       </>
                     )}
@@ -729,7 +735,7 @@ export const CapacityPlans: React.FC = () => {
                       <>
                         <div className="flex items-center gap-2">
                           <Check className="w-4 h-4 text-[#087F5B] shrink-0" />
-                          <span><strong>{plan.creditMultiplier || 7.0}x Value Multiplier</strong></span>
+                          <span><strong>{computeDynamicCreditMultiplier(plan.priceInr, plan.creditAmountUsd) ?? plan.creditMultiplier ?? 1}x Value Multiplier</strong></span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Check className="w-4 h-4 text-[#087F5B] shrink-0" />
@@ -859,7 +865,7 @@ export const CapacityPlans: React.FC = () => {
                   <tr className="border-b border-[#E6E1E8] text-[11px] font-mono uppercase text-[#68636B]">
                     <th className="py-3 px-4 font-bold">Feature</th>
                     <th className="py-3 px-4 font-bold text-[#7136E8]">5-Hour Rolling Window</th>
-                    <th className="py-3 px-4 font-bold text-amber-600">Usage Credits (7x Multiplier)</th>
+                    <th className="py-3 px-4 font-bold text-amber-600">Usage Credits ({creditStats.rangeLabel} Multiplier)</th>
                     <th className="py-3 px-4 font-bold text-emerald-700">Prepaid Token Packs</th>
                   </tr>
                 </thead>

@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { ArrowRight, Copy, Check, Sparkles, Terminal, Code2, Zap, ShieldCheck, CheckCircle2, Cpu } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { usePlans, getCreditMultiplierStats } from '../../context/PlansContext';
 import { OrbitIcon } from '../brand/OrbitIcon';
 
 export const EditorialHero: React.FC = () => {
   const { user } = useAuth();
+  const { plans } = usePlans();
+  const creditStats = getCreditMultiplierStats(plans);
   const [copiedCli, setCopiedCli] = useState(false);
   const [activeTab, setActiveTab] = useState<'claude_cli' | 'codex' | 'cursor' | 'python' | 'curl'>('claude_cli');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -497,7 +500,7 @@ for chunk in stream:
                 </div>
                 <h3 className="text-base font-bold text-white">Choose Your Plan</h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Select between continuous 5-hour rolling pool refills, pay-as-you-go credit deposits with 7x purchasing value, or fixed consumable token packs.
+                  Select between continuous 5-hour rolling pool refills, pay-as-you-go credit deposits with {creditStats.rangeLabel} purchasing value, or fixed consumable token packs.
                 </p>
               </div>
               <div className="pt-2 border-t border-zinc-800/80 flex items-center text-xs font-semibold text-violet-400">

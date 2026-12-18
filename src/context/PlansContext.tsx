@@ -699,6 +699,31 @@ const PlansContext = createContext<PlansContextType>({
   getPlanById: () => undefined,
 });
 
+export function computeDynamicCreditMultiplier(priceInr: number, creditAmountUsd?: number): number | undefined {
+  if (!creditAmountUsd || creditAmountUsd <= 0 || !priceInr || priceInr <= 0) return undefined;
+  return Math.round(((creditAmountUsd * 100) / priceInr) * 10) / 10;
+}
+
+export function getCreditMultiplierStats(plans: PlanItem[]): {
+  min: number;
+  max: number;
+  rangeLabel: string;
+  upToLabel: string;
+} {
+  const creditPlans = plans.filter((p) => p.planType === 'credit' && p.enabled !== false);
+  const multipliers = creditPlans
+    .map((p) => computeDynamicCreditMultiplier(p.priceInr, p.creditAmountUsd) ?? p.creditMultiplier)
+    .filter((m): m is number => typeof m === 'number' && m > 0);
+  if (multipliers.length === 0) {
+    return { min: 1, max: 1, rangeLabel: 'bonus', upToLabel: 'bonus' };
+  }
+  const min = Math.min(...multipliers);
+  const max = Math.max(...multipliers);
+  const fmt = (n: number) => `${n}x`;
+  const rangeLabel = min === max ? fmt(max) : `${fmt(min)}–${fmt(max)}`;
+  return { min, max, rangeLabel, upToLabel: `up to ${fmt(max)}` };
+}
+
 export const PlansProvider: React.FC<{
   children: React.ReactNode;
   initialPlans?: PlanItem[];
@@ -765,12 +790,21 @@ export const PlansProvider: React.FC<{
           sortOrder: p.sortOrder !== undefined ? Number(p.sortOrder) : 0,
           planType: p.planType || 'window',
           planCategory: p.planCategory || (p.planType === 'window' ? 'claude_max_rolling' : p.planType === 'credit' ? 'claude_openai_credits' : 'claude_tokens'),
-          creditAmountInr: p.creditAmountInr !== undefined && p.creditAmountInr !== null ? Number(p.creditAmountInr) : (p.creditMultiplier ? Number(p.priceInr) * Number(p.creditMultiplier) : undefined),
+          creditAmountInr: (() => {
+            const usd = p.creditAmountUsd ? Number(p.creditAmountUsd) : undefined;
+            if (usd && usd > 0) return Number((usd * 100).toFixed(2));
+            return p.creditAmountInr !== undefined && p.creditAmountInr !== null ? Number(p.creditAmountInr) : (p.creditMultiplier ? Number(p.priceInr) * Number(p.creditMultiplier) : undefined);
+          })(),
           creditBalanceDenomination: p.creditBalanceDenomination || 'INR',
           supplierCostInr: p.supplierCostInr !== undefined && p.supplierCostInr !== null ? Number(p.supplierCostInr) : undefined,
           supplierAllocation: p.supplierAllocation || undefined,
           allowedModelFamilies: p.allowedModelFamilies || (p.planCategory === 'openai_max_rolling' ? ['openai'] : p.planType === 'window' ? ['claude'] : undefined),
-          creditMultiplier: p.creditMultiplier ? Number(p.creditMultiplier) : 7.0,
+          creditMultiplier: (() => {
+            const usd = p.creditAmountUsd ? Number(p.creditAmountUsd) : undefined;
+            const dyn = computeDynamicCreditMultiplier(Number(p.priceInr), usd);
+            if (dyn !== undefined) return dyn;
+            return p.creditMultiplier ? Number(p.creditMultiplier) : undefined;
+          })(),
           creditAmountUsd: p.creditAmountUsd ? Number(p.creditAmountUsd) : undefined,
           bonusCreditsUsd: p.bonusCreditsUsd ? Number(p.bonusCreditsUsd) : undefined,
           bonusTokens: p.bonusTokens || undefined,

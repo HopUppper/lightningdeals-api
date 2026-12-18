@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Key, Lock, Activity, Server, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePlans, getCreditMultiplierStats } from '../../context/PlansContext';
 
 interface TransparencyPillar {
   title: string;
@@ -36,10 +37,10 @@ const TRANSPARENCY_PILLARS: TransparencyPillar[] = [
     title: 'Tri-Modal Quota, Credit & Token Pack Accounting',
     category: 'Accounting Engine',
     summary:
-      'Supports continuous 5-hour rolling pool refills (Claude & OpenAI), universal pay-as-you-go credits with 7x bonus value, and non-expiring prepaid token packs.',
+      'Supports continuous 5-hour rolling pool refills (Claude & OpenAI), universal pay-as-you-go credits with multiplied bonus value, and non-expiring prepaid token packs.',
     technicalDetails: [
       'Continuous 5-hour sliding-window ledger',
-      'Universal USD credit debit engine with 7x purchasing value',
+      'Universal USD credit debit engine with live bonus value',
       'Prepaid token pack consumable ledger with real-time telemetry at /check-key',
     ],
   },
@@ -79,6 +80,8 @@ const TRANSPARENCY_PILLARS: TransparencyPillar[] = [
 ];
 
 export const TrustAndTransparency: React.FC = () => {
+  const { plans } = usePlans();
+  const creditStats = getCreditMultiplierStats(plans);
   const [gatewayStatus, setGatewayStatus] = useState<'Operational' | 'Checking'>('Operational');
 
   useEffect(() => {

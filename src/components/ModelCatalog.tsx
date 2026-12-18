@@ -18,6 +18,8 @@ import {
   CheckSquare,
   Square,
   RefreshCw,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import {
   NormalizedModel,
@@ -58,6 +60,7 @@ export const ModelCatalog: React.FC = () => {
   const [selectedCapability, setSelectedCapability] = useState<string>('all');
   const [selectedPlanType, setSelectedPlanType] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   const [collapsedProviders, setCollapsedProviders] = useState<Record<string, boolean>>({});
   const [expandedShowAll, setExpandedShowAll] = useState<Record<string, boolean>>({});
@@ -220,25 +223,25 @@ export const ModelCatalog: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Search, Filter & Provider Pill Bar */}
-      <div className="rounded-2xl border-2 border-[#18181B] bg-white p-4 sm:p-6 shadow-[4px_4px_0_0_#18181B] space-y-5">
-        <div className="flex flex-col md:flex-row gap-3">
+    <div className="space-y-6">
+      {/* Compact Sticky Filter Toolbar */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 sm:p-4 shadow-xs space-y-3">
+        <div className="flex flex-col lg:flex-row gap-2.5">
           {/* Search */}
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by model name or API model ID (e.g. claude-opus-5-5, gpt-6-luna)..."
-              className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#FAF9F7] border border-zinc-300 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
+              placeholder="Search model name or API ID (e.g. claude-opus-5-5, gpt-4o, deepseek)..."
+              className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-[#FAF9F7] border border-zinc-200 rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#18181B] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#18181B] cursor-pointer"
                 aria-label="Clear search"
               >
                 <X className="w-4 h-4" />
@@ -246,42 +249,86 @@ export const ModelCatalog: React.FC = () => {
             )}
           </div>
 
-          {/* Sort & Refresh */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-300 bg-[#FAF9F7]">
+          {/* Compact Inline Selects + View Toggle */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={selectedCapability}
+              onChange={(e) => setSelectedCapability(e.target.value)}
+              aria-label="Filter by capability"
+              className="px-3 py-2 text-xs font-medium bg-[#FAF9F7] border border-zinc-200 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
+            >
+              <option value="all">All Capabilities</option>
+              {CAPABILITY_OPTIONS.map((cap) => (
+                <option key={cap.id} value={cap.id}>{cap.label}</option>
+              ))}
+            </select>
+
+            <select
+              value={selectedPlanType}
+              onChange={(e) => setSelectedPlanType(e.target.value)}
+              aria-label="Filter by plan type"
+              className="px-3 py-2 text-xs font-medium bg-[#FAF9F7] border border-zinc-200 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9] cursor-pointer"
+            >
+              <option value="all">All Plans</option>
+              {BILLING_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-zinc-200 bg-[#FAF9F7]">
               <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="bg-transparent text-xs font-semibold text-[#18181B] focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-medium text-[#18181B] focus:outline-none cursor-pointer"
                 aria-label="Sort models"
               >
-                <option value="default">Sort: Catalog Order</option>
-                <option value="name_asc">Sort: Name (A–Z)</option>
-                <option value="name_desc">Sort: Name (Z–A)</option>
-                <option value="context_desc">Sort: Largest Context</option>
-                <option value="price_asc">Sort: Lowest Input Price</option>
+                <option value="default">Catalog Order</option>
+                <option value="name_asc">Name (A–Z)</option>
+                <option value="name_desc">Name (Z–A)</option>
+                <option value="context_desc">Largest Context</option>
+                <option value="price_asc">Lowest Price</option>
               </select>
+            </div>
+
+            {/* Grid / Table View Toggle */}
+            <div className="inline-flex rounded-xl border border-zinc-200 bg-[#FAF9F7] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                title="Grid View"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'grid' ? 'bg-white text-[#6D28D9] shadow-2xs' : 'text-zinc-500 hover:text-[#18181B]'}`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                title="Compact Table View"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${viewMode === 'table' ? 'bg-white text-[#6D28D9] shadow-2xs' : 'text-zinc-500 hover:text-[#18181B]'}`}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             <button
               type="button"
               onClick={fetchCatalog}
               disabled={loading}
-              className="px-3.5 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-[#F3F2EF] text-xs font-bold text-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
+              title="Refresh live model catalog"
+              className="p-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-[#18181B] cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
             </button>
           </div>
         </div>
 
-        {/* Provider Quick-Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        {/* Single-Row Scrollable Provider Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button
             type="button"
             onClick={() => setSelectedProvider('all')}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               selectedProvider === 'all'
                 ? 'bg-[#18181B] text-white border-[#18181B]'
                 : 'bg-[#FAF9F7] text-[#52525B] border-zinc-200 hover:border-zinc-400 hover:text-[#18181B]'
@@ -298,9 +345,9 @@ export const ModelCatalog: React.FC = () => {
                 key={sec.key}
                 type="button"
                 onClick={() => setSelectedProvider(active ? 'all' : sec.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#6D28D9] text-white border-[#18181B]'
+                    ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
                     : 'bg-[#FAF9F7] text-[#52525B] border-zinc-200 hover:border-zinc-400 hover:text-[#18181B]'
                 }`}
               >
@@ -310,84 +357,65 @@ export const ModelCatalog: React.FC = () => {
           })}
         </div>
 
-        {/* Capability & Plan Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-zinc-200">
-          <div className="space-y-1">
-            <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 block">
-              Capability
-            </label>
-            <select
-              value={selectedCapability}
-              onChange={(e) => setSelectedCapability(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-200 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9]"
+        {/* Summary & Quick Presets */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 text-[11px] text-[#52525B]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              <strong className="text-[#18181B]">{filteredModels.length}</strong> models ·{' '}
+              <strong className="text-[#18181B]">{groupedSections.length}</strong> {groupedSections.length === 1 ? 'category' : 'categories'}
+            </span>
+            <span className="text-zinc-300 hidden sm:inline">|</span>
+            <button
+              type="button"
+              onClick={() => setSelectedCapability(selectedCapability === 'tools' ? 'all' : 'tools')}
+              className={`px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${selectedCapability === 'tools' ? 'bg-violet-50 border-violet-300 text-[#6D28D9] font-semibold' : 'border-zinc-200 hover:border-zinc-300'}`}
             >
-              <option value="all">All Capabilities</option>
-              {CAPABILITY_OPTIONS.map((cap) => (
-                <option key={cap.id} value={cap.id}>
-                  {cap.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 block">
-              Supported Plan Type
-            </label>
-            <select
-              value={selectedPlanType}
-              onChange={(e) => setSelectedPlanType(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-semibold bg-[#FAF9F7] border border-zinc-200 rounded-xl text-[#18181B] focus:outline-none focus:border-[#6D28D9]"
+              Coding &amp; Tools
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCapability(selectedCapability === 'reasoning' ? 'all' : 'reasoning')}
+              className={`px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${selectedCapability === 'reasoning' ? 'bg-violet-50 border-violet-300 text-[#6D28D9] font-semibold' : 'border-zinc-200 hover:border-zinc-300'}`}
             >
-              <option value="all">All Plan Types</option>
-              {BILLING_FILTER_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              Reasoning
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortBy(sortBy === 'context_desc' ? 'default' : 'context_desc')}
+              className={`px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${sortBy === 'context_desc' ? 'bg-violet-50 border-violet-300 text-[#6D28D9] font-semibold' : 'border-zinc-200 hover:border-zinc-300'}`}
+            >
+              Largest Context
+            </button>
           </div>
-        </div>
-
-        {/* Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-100 text-xs text-[#52525B]">
-          <span>
-            Showing <strong className="text-[#18181B]">{filteredModels.length}</strong> unique models across{' '}
-            <strong className="text-[#18181B]">{groupedSections.length}</strong> {groupedSections.length === 1 ? 'section' : 'sections'}
-          </span>
           <div className="flex items-center gap-3">
-            {(searchQuery || selectedProvider !== 'all' || selectedCapability !== 'all' || selectedPlanType !== 'all') && (
+            {(searchQuery || selectedProvider !== 'all' || selectedCapability !== 'all' || selectedPlanType !== 'all' || sortBy !== 'default') && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                className="font-semibold text-[#6D28D9] hover:underline cursor-pointer"
               >
                 Reset filters
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => toggleAllProviders(false)}
-              className="font-semibold hover:text-[#18181B] cursor-pointer"
-            >
-              Expand all
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleAllProviders(true)}
-              className="font-semibold hover:text-[#18181B] cursor-pointer"
-            >
-              Collapse all
-            </button>
+            {viewMode === 'grid' && (
+              <>
+                <button type="button" onClick={() => toggleAllProviders(false)} className="hover:text-[#18181B] cursor-pointer">
+                  Expand all
+                </button>
+                <button type="button" onClick={() => toggleAllProviders(true)} className="hover:text-[#18181B] cursor-pointer">
+                  Collapse all
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       {/* Multi-Model Selection Tray */}
       {selectedModelIds.length > 0 && (
-        <div className="rounded-2xl border-2 border-[#18181B] bg-[#F5F3FF] p-4 sm:p-5 shadow-[4px_4px_0_0_#18181B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
+        <div className="rounded-2xl border border-violet-300 bg-[#F5F3FF] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
               {selectedModelIds.length} Model{selectedModelIds.length > 1 ? 's' : ''} Selected
             </p>
             <p className="text-xs sm:text-sm font-semibold text-[#18181B]">
@@ -399,18 +427,18 @@ export const ModelCatalog: React.FC = () => {
                 : 'No single plan category supports all selected models together. Adjust selection on the Pricing Configurator or here.'}
             </p>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSelectedModelIds([])}
-              className="px-3.5 py-2 rounded-full border-2 border-[#18181B] bg-white text-xs font-bold text-[#18181B] cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-zinc-300 bg-white text-xs font-semibold text-[#18181B] cursor-pointer"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={() => handleGoToCompatiblePlans(selectedModelIds)}
-              className="ax-pill-accent px-5 py-2.5 text-xs sm:text-sm"
+              className="px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <span>View Compatible Plans</span>
               <ArrowRight className="w-4 h-4" />
@@ -419,17 +447,98 @@ export const ModelCatalog: React.FC = () => {
         </div>
       )}
 
-      {/* Provider-Wise Expandable Sections */}
+      {/* Empty State or Models View */}
       {groupedSections.length === 0 ? (
-        <div className="rounded-2xl border-2 border-[#18181B] bg-white p-12 text-center space-y-3 shadow-[4px_4px_0_0_#18181B]">
-          <p className="font-display text-xl font-extrabold text-[#18181B]">No matching models found</p>
-          <p className="text-sm text-[#52525B]">Try adjusting your search query or clearing active filters.</p>
-          <button type="button" onClick={resetFilters} className="ax-pill-accent px-5 py-2.5 text-sm">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center space-y-3">
+          <p className="font-display text-lg font-bold text-[#18181B]">No matching models found</p>
+          <p className="text-xs sm:text-sm text-[#52525B]">Try adjusting your search query or clearing active filters.</p>
+          <button type="button" onClick={resetFilters} className="px-4 py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer">
             Reset Filters
           </button>
         </div>
+      ) : viewMode === 'table' ? (
+        <div className="rounded-2xl border border-zinc-200 bg-white overflow-hidden shadow-2xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#FAF9F7] border-b border-zinc-200 text-[11px] font-mono uppercase text-zinc-500">
+                <tr>
+                  <th className="py-3 px-4 w-8"></th>
+                  <th className="py-3 px-4">Model</th>
+                  <th className="py-3 px-4">API Model ID</th>
+                  <th className="py-3 px-4">Context</th>
+                  <th className="py-3 px-4">Input / Output (1M)</th>
+                  <th className="py-3 px-4">Plans</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {filteredModels.map((model) => {
+                  const isSelected = selectedModelIds.includes(model.model_id);
+                  const inRate = formatRate(model.customer_pricing.input_price_per_1m);
+                  const outRate = formatRate(model.customer_pricing.output_price_per_1m);
+                  return (
+                    <tr
+                      key={model.model_id}
+                      onClick={() => openDetailModal(model)}
+                      className={`cursor-pointer transition-colors ${isSelected ? 'bg-violet-50/50' : 'hover:bg-[#FAF9F7]'}`}
+                    >
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={(e) => toggleSelectModel(e, model.model_id)}
+                          className="text-[#6D28D9] cursor-pointer"
+                          aria-label={`Select ${model.display_name}`}
+                        >
+                          {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-zinc-400" />}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[#18181B]">{model.display_name}</div>
+                        <div className="text-[11px] text-zinc-500">{model.provider}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF9F7] border border-zinc-200 px-2 py-1">
+                          <code className="font-mono text-[11px] font-semibold text-[#6D28D9]">{model.model_id}</code>
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyId(e, model.model_id)}
+                            className="text-zinc-500 hover:text-[#18181B] cursor-pointer"
+                            aria-label={`Copy ${model.model_id}`}
+                          >
+                            {copiedId === model.model_id ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-[#18181B]">{formatContext(model.context_window)}</td>
+                      <td className="py-3 px-4 font-mono text-[#18181B]">
+                        {model.customer_pricing.price_per_image
+                          ? model.customer_pricing.price_per_image
+                          : model.customer_pricing.video_pricing
+                          ? model.customer_pricing.video_pricing
+                          : inRate && outRate
+                          ? `${inRate} / ${outRate}`
+                          : 'Plan-based'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1">
+                          {model.supported_plan_types.slice(0, 2).map((pt) => (
+                            <span key={pt} className="px-2 py-0.5 rounded bg-zinc-100 text-[10px] font-medium text-zinc-600">
+                              {pt === 'claude_max_rolling' ? '5h Rolling' : pt === 'claude_openai_credits' ? 'Credits' : pt === 'openai_tokens' ? 'OpenAI Tok' : pt === 'claude_tokens' ? 'Claude Tok' : 'Local Tok'}
+                            </span>
+                          ))}
+                          {model.supported_plan_types.length > 2 && (
+                            <span className="text-[10px] text-zinc-400 font-mono">+{model.supported_plan_types.length - 2}</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {groupedSections.map((section) => {
             const isCollapsed = Boolean(collapsedProviders[section.key]);
             const showAll = Boolean(expandedShowAll[section.key]);
@@ -440,40 +549,40 @@ export const ModelCatalog: React.FC = () => {
               <section
                 key={section.key}
                 id={`provider-${section.key}`}
-                className="rounded-2xl border-2 border-[#18181B] bg-white shadow-[4px_4px_0_0_#18181B] overflow-hidden"
+                className="space-y-4"
               >
-                {/* Provider Header */}
+                {/* Clean Editorial Provider Header */}
                 <button
                   type="button"
                   onClick={() => toggleProviderCollapse(section.key)}
                   aria-expanded={!isCollapsed}
-                  className="w-full px-5 sm:px-6 py-4 bg-[#FAF9F7] border-b border-zinc-200 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#F3F2EF] transition-colors"
+                  className="w-full pb-3 border-b border-zinc-200 flex items-center justify-between gap-4 text-left cursor-pointer group"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white border border-zinc-300 flex items-center justify-center text-[#6D28D9] shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center text-[#6D28D9] shrink-0">
                       <Cpu className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
+                        <h2 className="font-display text-lg sm:text-xl font-bold text-[#18181B] group-hover:text-[#6D28D9] transition-colors">
                           {section.name}
                         </h2>
-                        <span className="rounded-full bg-white border border-zinc-300 px-2.5 py-0.5 text-[11px] font-mono font-bold text-[#18181B]">
-                          {section.models.length} model{section.models.length !== 1 ? 's' : ''}
+                        <span className="rounded-full bg-white border border-zinc-200 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-zinc-600">
+                          {section.models.length}
                         </span>
                       </div>
-                      <p className="text-xs text-[#52525B] truncate mt-0.5">{section.description}</p>
+                      <p className="text-xs text-[#52525B] truncate">{section.description}</p>
                     </div>
                   </div>
-                  <div className="shrink-0 w-8 h-8 rounded-full border border-zinc-300 bg-white flex items-center justify-center text-[#18181B]">
+                  <div className="shrink-0 w-7 h-7 rounded-full border border-zinc-200 bg-white flex items-center justify-center text-zinc-600 group-hover:border-zinc-400">
                     {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
                   </div>
                 </button>
 
                 {/* Models Grid */}
                 {!isCollapsed && (
-                  <div className="p-5 sm:p-6 space-y-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {visibleModels.map((model) => {
                         const isSelected = selectedModelIds.includes(model.model_id);
                         const inRate = formatRate(model.customer_pricing.input_price_per_1m);
@@ -485,10 +594,10 @@ export const ModelCatalog: React.FC = () => {
                           <article
                             key={model.model_id}
                             onClick={() => openDetailModal(model)}
-                            className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all hover:-translate-y-0.5 ${
+                            className={`rounded-xl border p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-all hover:shadow-md ${
                               isSelected
-                                ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/40 shadow-[3px_3px_0_0_#6D28D9]'
-                                : 'border-zinc-200 bg-white shadow-xs hover:border-[#18181B] hover:shadow-[3px_3px_0_0_#18181B]'
+                                ? 'border-2 border-[#6D28D9] bg-[#F5F3FF]/40'
+                                : 'border-zinc-200 bg-white hover:border-[#6D28D9]/50'
                             }`}
                           >
                             <div className="space-y-3">

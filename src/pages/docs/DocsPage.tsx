@@ -369,7 +369,7 @@ export const DocsPage: React.FC = () => {
       </section>
 
       <div className="flex-1 bg-[#F3F2EF]">
-        <main id="main-content" className="mx-auto max-w-6xl w-full px-4 sm:px-6 py-8 sm:py-12">
+        <main id="main-content" className="mx-auto max-w-6xl w-full px-4 sm:px-6 pt-8 sm:pt-12 pb-24">
           {/* Mobile TOC Toggle */}
           <div className="lg:hidden mb-6">
             <button
@@ -442,14 +442,11 @@ export const DocsPage: React.FC = () => {
               {/* 1. Quick Start & Automated CLI */}
               <RevealSection id="overview">
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                    01 · Quick Start
-                  </span>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-                    Zero-Friction CLI Setup
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
+                    CLI Setup
                   </h2>
                   <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
-                    The fastest way to configure Claude Code, Cursor, VS Code, or Codex is our interactive CLI wizard. It validates your key, backs up existing files, removes conflicting overrides, and verifies live streaming output.
+                    Configure Claude Code, Cursor, VS Code, or Codex in one command. The CLI validates your key, backs up existing files, removes conflicting overrides, and checks live streaming output.
                   </p>
                 </div>
 
@@ -465,17 +462,17 @@ npx lightning-deals@latest doctor --fix
 npx lightning-deals@latest model claude-sonnet-5.5`}
                 />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-1">
-                    <div className="font-bold text-[#18181B]">macOS / Linux Tip</div>
-                    <p className="text-[#52525B]">
-                      Always run with <code className="font-mono text-[#6D28D9]">@latest</code> so you pull the newest endpoint &amp; model mappings.
+                <div className="pt-4 border-t-2 border-dashed border-[#18181B]/15 grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-[#18181B]/15 gap-4 sm:gap-0 text-xs">
+                  <div className="sm:pr-6 space-y-1">
+                    <div className="font-display font-bold text-sm text-[#18181B]">macOS / Linux</div>
+                    <p className="text-[#52525B] leading-relaxed">
+                      Include <code className="font-mono font-semibold text-[#6D28D9]">@latest</code> to pull the newest endpoint and model mappings.
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200 space-y-1">
-                    <div className="font-bold text-[#18181B]">Windows PowerShell Tip</div>
-                    <p className="text-[#52525B]">
-                      If PowerShell blocks <code className="font-mono">.ps1</code> wrappers, run <code className="font-mono text-[#6D28D9]">npx.cmd lightning-deals@latest</code>.
+                  <div className="sm:pl-6 space-y-1">
+                    <div className="font-display font-bold text-sm text-[#18181B]">Windows PowerShell</div>
+                    <p className="text-[#52525B] leading-relaxed">
+                      If PowerShell blocks <code className="font-mono">.ps1</code> wrappers, run <code className="font-mono font-semibold text-[#6D28D9]">npx.cmd lightning-deals@latest</code>.
                     </p>
                   </div>
                 </div>
@@ -484,27 +481,24 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
               {/* 2. Base URLs & Plan Modes */}
               <RevealSection id="base-urls">
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                    02 · Routing &amp; Plan Modes
-                  </span>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
                     Base URLs &amp; Billing Architectures
                   </h2>
                   <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
-                    Using the right base URL format for your client avoids 90% of setup errors:
+                    Match the base URL format to your client protocol:
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div className="p-4 rounded-xl border-2 border-[#18181B] bg-[#FAF9F7] space-y-1.5">
-                    <div className="font-mono text-[11px] font-bold text-[#6D28D9] uppercase">Anthropic Native Clients</div>
+                <div className="py-4 border-y-2 border-dashed border-[#18181B]/15 grid grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#18181B]/15 gap-5 md:gap-0 text-xs">
+                  <div className="md:pr-6 space-y-1.5">
+                    <div className="font-display font-bold text-sm text-[#6D28D9]">Anthropic Native Clients</div>
                     <div className="font-mono font-bold text-sm text-[#18181B]">https://lightningapi.pro</div>
                     <p className="text-[#52525B] leading-relaxed">
                       <strong>No <code className="font-mono">/v1</code> suffix.</strong> Claude Code, Claude Desktop, and Anthropic SDKs append <code className="font-mono">/v1/messages</code> automatically.
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl border-2 border-[#18181B] bg-[#FAF9F7] space-y-1.5">
-                    <div className="font-mono text-[11px] font-bold text-emerald-700 uppercase">OpenAI-Compatible &amp; Codex</div>
+                  <div className="md:pl-6 space-y-1.5">
+                    <div className="font-display font-bold text-sm text-emerald-700">OpenAI-Compatible &amp; Codex</div>
                     <div className="font-mono font-bold text-sm text-[#18181B]">https://lightningapi.pro/v1</div>
                     <p className="text-[#52525B] leading-relaxed">
                       <strong>Include <code className="font-mono">/v1</code>.</strong> Required for Codex CLI/IDE, OpenCode, Cursor, Windsurf, Cline, Roo Code, Continue, and OpenAI SDKs.
@@ -512,28 +506,28 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-200 text-xs overflow-hidden">
-                  <div className="p-3.5 bg-[#FAF9F7] font-bold text-[#18181B]">How the 3 Plan Architectures Differ</div>
-                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="divide-y divide-[#18181B]/12 text-xs">
+                  <div className="pb-2 font-display font-bold text-sm text-[#18181B]">Plan Types</div>
+                  <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <strong className="text-[#18181B]">5-Hour Rolling Window (Claude Max / Codex)</strong>
-                      <p className="text-[#52525B]">Quota refills automatically 5 hours after each request ages out. Ideal for daily coding sessions.</p>
+                      <p className="text-[#52525B]">Quota refills automatically 5 hours after each request ages out.</p>
                     </div>
-                    <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-[#6D28D9] shrink-0">Sliding 5h</span>
+                    <span className="font-mono text-[11px] font-bold text-[#6D28D9] shrink-0">Sliding 5h</span>
                   </div>
-                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <strong className="text-[#18181B]">API Credit Wallet (Claude + OpenAI)</strong>
-                      <p className="text-[#52525B]">Prepaid USD balance deducted per input/output token. No 5-hour cap; 365-day validity.</p>
+                      <p className="text-[#52525B]">Prepaid USD balance deducted per input/output token. 365-day validity.</p>
                     </div>
-                    <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0">Pay-as-you-go</span>
+                    <span className="font-mono text-[11px] font-bold text-emerald-700 shrink-0">Pay-as-you-go</span>
                   </div>
-                  <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <strong className="text-[#18181B]">Consumable Token Packs (OpenAI / Claude / Local)</strong>
-                      <p className="text-[#52525B]">Fixed token pool (e.g. 10M, 50M, 100M) dedicated to a specific model family until depleted.</p>
+                      <p className="text-[#52525B]">Fixed token pool (10M, 50M, 100M) for a specific model family until depleted.</p>
                     </div>
-                    <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-300 text-[#18181B] shrink-0">Fixed Pool</span>
+                    <span className="font-mono text-[11px] font-bold text-[#18181B] shrink-0">Fixed Pool</span>
                   </div>
                 </div>
               </RevealSection>
@@ -541,22 +535,19 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
               {/* 3. Authentication & Headers */}
               <RevealSection id="authentication">
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                    03 · Authentication
-                  </span>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-                    Headers &amp; Key Hygiene
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
+                    Authentication &amp; Headers
                   </h2>
                   <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
-                    Send <strong>one</strong> authentication header per request—never send both <code className="font-mono">Authorization</code> and <code className="font-mono">x-api-key</code> together, as duplicate headers trigger auth conflict warnings or 401 errors in strict clients.
+                    Send <strong>one</strong> authentication header per request—never send both <code className="font-mono">Authorization</code> and <code className="font-mono">x-api-key</code> together, as duplicate headers cause auth conflicts or 401 errors.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
-                  <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200">
+                <div className="pt-4 border-t-2 border-dashed border-[#18181B]/15 grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-[#18181B]/15 gap-4 sm:gap-0 text-xs font-mono">
+                  <div className="sm:pr-6">
                     <div className="text-zinc-500 text-[10px] uppercase mb-1">OpenAI / Responses / Usage</div>
                     <div className="text-[#18181B] font-bold">Authorization: Bearer sk_live_...</div>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FAF9F7] border border-zinc-200">
+                  <div className="sm:pl-6">
                     <div className="text-zinc-500 text-[10px] uppercase mb-1">Anthropic /v1/messages</div>
                     <div className="text-[#18181B] font-bold">x-api-key: sk_live_...</div>
                   </div>
@@ -566,14 +557,11 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
               {/* 4. IDE & CLI Setup */}
               <RevealSection id="ide-cli">
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                    04 · Client Guides
-                  </span>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
                     IDE &amp; CLI Configuration
                   </h2>
                   <p className="text-xs sm:text-sm text-[#52525B]">
-                    Select your tool below for the exact config path, working snippet, and tool-specific gotchas.
+                    Select your tool below for the exact config path, working snippet, and tool-specific notes.
                   </p>
                 </div>
 
@@ -619,14 +607,9 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
 
               {/* 5. SDK & Code Examples */}
               <RevealSection id="code-examples">
-                <div className="space-y-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                    05 · SDKs &amp; HTTP
-                  </span>
-                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#18181B]">
-                    cURL, PowerShell, Python &amp; Node
-                  </h2>
-                </div>
+                <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18181B]">
+                  cURL, PowerShell, Python &amp; Node
+                </h2>
 
                 <div className="flex flex-wrap gap-1.5">
                   {(
@@ -657,10 +640,7 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
 
               {/* 6. API Reference */}
               <RevealSection id="ep-messages">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                  06 · API Reference
-                </span>
-                <h2 className="font-display text-2xl font-extrabold text-[#18181B]">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#18181B]">
                   POST /v1/messages &amp; /v1/messages/count_tokens
                 </h2>
                 <p className="text-xs sm:text-sm text-[#52525B] leading-relaxed">
@@ -701,10 +681,7 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
 
               {/* 7. Thinking, Effort & Streaming */}
               <RevealSection id="thinking-streaming">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                  07 · Advanced Controls
-                </span>
-                <h2 className="font-display text-2xl font-extrabold text-[#18181B]">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#18181B]">
                   Thinking, Reasoning Effort &amp; Streaming
                 </h2>
                 <div className="space-y-3 text-xs sm:text-sm text-[#52525B] leading-relaxed">
@@ -722,31 +699,28 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
 
               {/* 8. Rate Limits & Error Codes */}
               <RevealSection id="rate-limits">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#6D28D9]">
-                  08 · Reliability
-                </span>
-                <h2 className="font-display text-2xl font-extrabold text-[#18181B]">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#18181B]">
                   Rate-Limit Headers &amp; Error Codes
                 </h2>
                 <p className="text-xs sm:text-sm text-[#52525B]">
                   Every response includes <code className="font-mono">X-Request-Id</code> and rate-limit headers (<code className="font-mono">X-RateLimit-Limit-Requests</code>, <code className="font-mono">X-RateLimit-Remaining-Requests</code>, <code className="font-mono">Retry-After</code> on 429/503).
                 </p>
-                <div className="overflow-x-auto rounded-xl border border-zinc-200">
+                <div className="overflow-x-auto border-t-2 border-dashed border-[#18181B]/15 pt-2">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#FAF9F7] border-b border-zinc-200 font-mono text-[11px] uppercase text-zinc-500">
+                    <thead className="border-b border-[#18181B]/20 font-mono text-[11px] uppercase text-zinc-500">
                       <tr>
-                        <th className="py-2.5 px-3.5">HTTP</th>
+                        <th className="py-2.5 pr-3.5">HTTP</th>
                         <th className="py-2.5 px-3.5">Meaning</th>
-                        <th className="py-2.5 px-3.5">What to do</th>
+                        <th className="py-2.5 pl-3.5">What to do</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 text-[#52525B]">
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">400</td><td>Invalid request / Context exceeded</td><td>Check JSON schema, trim history, or use a 1M-context model.</td></tr>
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">401</td><td>Invalid key or duplicate auth headers</td><td>Verify sk_live_ key and send only one auth header.</td></tr>
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">402</td><td>Insufficient credit / token balance</td><td>Top up or purchase a new plan; lower max_tokens if close to zero.</td></tr>
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">403</td><td>Model not in plan or key expired</td><td>Pick an allowed model from GET /v1/models or renew your plan.</td></tr>
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">429</td><td>RPM, concurrency, or 5h window limit</td><td>Wait for Retry-After or check your 5h reset countdown on /check-key.</td></tr>
-                      <tr><td className="py-2.5 px-3.5 font-mono font-bold text-[#18181B]">502–504</td><td>Upstream timeout or transient error</td><td>Retry with exponential backoff; do not fire parallel retries.</td></tr>
+                    <tbody className="divide-y divide-[#18181B]/10 text-[#52525B]">
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">400</td><td className="px-3.5">Invalid request / Context exceeded</td><td className="pl-3.5">Check JSON schema, trim history, or use a 1M-context model.</td></tr>
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">401</td><td className="px-3.5">Invalid key or duplicate auth headers</td><td className="pl-3.5">Verify sk_live_ key and send only one auth header.</td></tr>
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">402</td><td className="px-3.5">Insufficient credit / token balance</td><td className="pl-3.5">Top up or purchase a new plan; lower max_tokens if close to zero.</td></tr>
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">403</td><td className="px-3.5">Model not in plan or key expired</td><td className="pl-3.5">Pick an allowed model from GET /v1/models or renew your plan.</td></tr>
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">429</td><td className="px-3.5">RPM, concurrency, or 5h window limit</td><td className="pl-3.5">Wait for Retry-After or check your 5h reset countdown on /check-key.</td></tr>
+                      <tr><td className="py-2.5 pr-3.5 font-mono font-bold text-[#18181B]">502–504</td><td className="px-3.5">Upstream timeout or transient error</td><td className="pl-3.5">Retry with exponential backoff; do not fire parallel retries.</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -756,11 +730,11 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
               <RevealSection id="troubleshooting">
                 <div className="flex items-center gap-2">
                   <HelpCircle className="w-5 h-5 text-[#6D28D9]" />
-                  <h2 className="font-display text-2xl font-extrabold text-[#18181B]">
+                  <h2 className="font-display text-2xl font-extrabold tracking-tight text-[#18181B]">
                     Troubleshooting Playbook
                   </h2>
                 </div>
-                <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 overflow-hidden text-xs sm:text-sm">
+                <div className="divide-y divide-[#18181B]/12 border-t-2 border-dashed border-[#18181B]/15 text-xs sm:text-sm">
                   {[
                     {
                       q: 'Models load in /v1/models, but chat or agent requests fail',
@@ -783,7 +757,7 @@ npx lightning-deals@latest model claude-sonnet-5.5`}
                       a: 'In Cline, switch from Plan to Act mode. In Roo Code, switch from Ask/Architect to Code or Debug mode.',
                     },
                   ].map((item) => (
-                    <div key={item.q} className="p-4 bg-white space-y-1">
+                    <div key={item.q} className="py-4 space-y-1">
                       <div className="font-bold text-[#18181B] flex items-start gap-2">
                         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                         <span>{item.q}</span>

@@ -354,57 +354,51 @@ export const CheckKeyPage: React.FC = () => {
   }, [cleanAvailableModels]);
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-zinc-950 flex flex-col font-sans antialiased selection:bg-violet-500/10 selection:text-violet-700">
+    <div className="min-h-screen bg-[#F3F2EF] text-[#18181B] flex flex-col font-sans antialiased selection:bg-violet-500/15 selection:text-violet-900">
       <SiteHeader />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="text-center max-w-2xl mx-auto space-y-2.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-medium uppercase tracking-wider bg-[#f5f3ff] text-[#6d28d9] border border-[#ddd6fe]">
-            <Sparkles className="w-3 h-3 text-[#6d28d9]" />
-            <span>
-              {isCredit
-                ? 'API Usage Credits & Telemetry Inspector'
-                : isToken
-                ? 'Consumable Token Quota Inspector'
-                : 'Key Telemetry & Usage Inspector'}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#1c1917]">
+      {/* Editorial Hero — Matches Homepage, /models, /how-it-works, /pricing & /docs */}
+      <section className="border-b-2 border-[#18181B] ax-bg-grid py-10 sm:py-14">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-4">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.06] text-[#18181B]">
             {isCredit
-              ? 'Check your API Usage Credits & Rate Limit'
+              ? 'Check your API Credits & Rate Limit'
               : isToken
-              ? 'Check your Prepaid Token Quota & Rate Limit'
-              : 'Check your API Key rolling balance & rate limit'}
+              ? 'Check your Token Quota & Rate Limit'
+              : 'Check your API Key Balance'}
           </h1>
-          <p className="text-xs sm:text-sm text-[#57534e] leading-relaxed max-w-xl mx-auto">
+          <p className="text-sm sm:text-base text-[#52525B] leading-relaxed max-w-xl mx-auto">
             {isCredit
-              ? 'Enter your LightningAPI key to inspect your USD credit wallet balance, token deductions, rate limits, and audit logs.'
+              ? 'Enter your LightningAPI key to inspect your USD credit balance, token deductions, and rate limits.'
               : isToken
-              ? 'Enter your LightningAPI key to inspect your consumable lifetime token quota, usage metrics, and audit logs.'
-              : 'Enter your LightningAPI key to inspect your 5-hour rolling token window, live reset countdown, rate limits, and audit logs.'}
+              ? 'Enter your LightningAPI key to inspect your consumable token quota and usage history.'
+              : 'Enter your LightningAPI key to inspect your 5-hour rolling window, live reset countdown, and request logs.'}
           </p>
-        </div>
 
-        {/* Search Form */}
-        <form onSubmit={handleCheckKey} className="mt-8 max-w-2xl mx-auto flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a8a29e]" />
-            <input
-              type="text"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="sk_live_... or sk_trial_..."
-              className="w-full pl-10 pr-4 py-3 text-xs sm:text-sm font-mono bg-white border border-[#e7e5e4] rounded-xl focus:outline-none focus:border-[#6d28d9] focus:ring-1 focus:ring-[#6d28d9] text-[#1c1917] shadow-xs"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-6 py-3 rounded-xl bg-[#6d28d9] hover:bg-[#581c87] text-white text-xs sm:text-sm font-semibold shadow-plum flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all shrink-0"
-          >
-            {loading ? 'Checking...' : 'Check API Key →'}
-          </button>
-        </form>
+          {/* Search Form */}
+          <form onSubmit={handleCheckKey} className="pt-2 max-w-2xl mx-auto flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52525B]" />
+              <input
+                type="text"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="sk_live_... or sk_trial_..."
+                className="w-full pl-10 pr-4 py-3 text-xs sm:text-sm font-mono bg-white border-2 border-[#18181B] rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#18181B] shadow-[3px_3px_0_0_#18181B]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="ax-pill-accent px-6 py-3 text-xs sm:text-sm disabled:opacity-50 shrink-0 justify-center"
+            >
+              {loading ? 'Checking...' : 'Check API Key →'}
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-8 pb-20">
 
         {/* Error Alert */}
         {error && (

@@ -101,7 +101,7 @@ export const PricingTeaserCard: React.FC = () => {
                   API Credit Wallet
                 </h3>
                 <p className="text-xs text-zinc-600 mt-1 leading-relaxed">
-                  Deposit funds in INR and unlock {creditStats.upToLabel} in usage credits. Spend at each model's standard rate.
+                  Deposit funds in INR and receive {creditStats.upToLabel} in usage credits. Spend at each model's standard rate.
                 </p>
               </div>
 

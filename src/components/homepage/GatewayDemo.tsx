@@ -20,7 +20,7 @@ export ANTHROPIC_AUTH_TOKEN="ld_live_your_api_key_here"
 # 2. Launch Claude Code CLI directly in your terminal
 claude
 
-# Connects seamlessly with continuous 5-hour rolling pool renewal`,
+# Connects directly to your 5-hour rolling pool`,
 
     typescript: `import Anthropic from '@anthropic-ai/sdk';
 

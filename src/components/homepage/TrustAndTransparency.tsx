@@ -110,7 +110,7 @@ export const TrustAndTransparency: React.FC = () => {
             </div>
 
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-zinc-950 font-display tracking-tight">
-              Enterprise-grade privacy and infrastructure.
+              Private pass-through infrastructure.
             </h2>
 
             <p className="text-sm sm:text-base text-zinc-600 leading-relaxed">

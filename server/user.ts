@@ -1236,8 +1236,16 @@ router.post('/auth/reset-password', async (req: Request, res: Response) => {
 // 4. API KEY & TOKEN MANAGEMENT (VERIFIED USERS ONLY)
 // ============================================================================
 
-// POST /api/user/keys — Generate API Key (Requires Verified Email)
+// POST /api/user/keys — Blocked for customers (admin-issued or plan-purchase provisioning only)
 router.post('/keys', authenticateJwt, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({
+      error: {
+        type: 'forbidden',
+        message: 'Self-service API key generation is disabled. API keys are issued automatically upon plan activation or by an administrator.',
+      },
+    });
+  }
   const { name, plan, billingType, modelScope } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: { message: 'API key name is required.' } });

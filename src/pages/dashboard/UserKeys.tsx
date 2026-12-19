@@ -254,23 +254,19 @@ export const UserKeys: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setCreateError(null);
-              setShowCreateModal(true);
-            }}
+          <Link
+            to="/dashboard/plan"
             className="ui-button-primary text-xs px-4 py-2 font-bold gap-1.5 shadow-xs cursor-pointer inline-flex items-center"
           >
-            <Plus className="w-4 h-4" />
-            <span>Generate New Key</span>
-          </button>
+            <Zap className="w-3.5 h-3.5" />
+            <span>View Plans</span>
+          </Link>
           <Link
             to="/dashboard/support"
             className="ui-button-secondary text-xs px-3.5 py-2 font-semibold gap-1.5"
           >
             <Mail className="w-3.5 h-3.5 text-violet-600" />
-            <span className="hidden sm:inline">Custom Limits?</span>
+            <span className="hidden sm:inline">Request Key</span>
           </Link>
         </div>
       </div>
@@ -320,16 +316,15 @@ export const UserKeys: React.FC = () => {
               <Key className="w-6 h-6" />
             </div>
             <p className="font-bold text-sm text-[#1e1b2e]">No active API keys found</p>
-            <p className="text-xs">Generate an API key or claim a free trial pass to begin using LightningAPI.</p>
+            <p className="text-xs">API keys are issued when your plan is activated by our team or after claiming a free trial pass.</p>
             <div className="flex items-center justify-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(true)}
-                className="ui-button-primary text-xs px-4 py-2 font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+              <Link
+                to="/dashboard/plan"
+                className="ui-button-primary text-xs px-4 py-2 font-bold shadow-xs inline-flex items-center gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Generate Key</span>
-              </button>
+                <Zap className="w-3.5 h-3.5" />
+                <span>Browse Plans</span>
+              </Link>
               <Link
                 to="/trial"
                 className="ui-button-secondary text-xs px-4 py-2 font-semibold inline-flex items-center gap-1.5"
@@ -663,102 +658,7 @@ export const UserKeys: React.FC = () => {
         </div>
       )}
 
-      {/* Create Key Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#ede8e1] max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-violet-100 text-violet-700 rounded-2xl">
-                <Plus className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-[#1e1b2e]">Generate New API Key</h3>
-                <p className="text-xs text-[#64607d]">Create a separate credential for an IDE or project.</p>
-              </div>
-            </div>
-
-            {createError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{createError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateKey} className="space-y-4 pt-1">
-              <div>
-                <label className="block text-xs font-bold text-[#1e1b2e] mb-1">
-                  Key Name / Description *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newKeyName}
-                  onChange={(e) => setNewKeyName(e.target.value)}
-                  placeholder="e.g. Cursor Work Laptop"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#ede8e1] text-xs font-medium text-[#1e1b2e] focus:outline-none focus:border-violet-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#1e1b2e] mb-1">
-                  Billing & Quota Model
-                </label>
-                <select
-                  value={newKeyBillingType}
-                  onChange={(e) => setNewKeyBillingType(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#ede8e1] text-xs font-medium text-[#1e1b2e] focus:outline-none focus:border-violet-600 bg-white"
-                >
-                  <option value="window">5-Hour Rolling Window Plan</option>
-                  <option value="credit">Pay-As-You-Go Usage Credit Wallet</option>
-                  <option value="token">Prepaid Non-Expiring Token Pack</option>
-                </select>
-                <p className="text-[11px] text-[#64607d] mt-1">
-                  Key will draw consumption from the chosen account balance category.
-                </p>
-              </div>
-
-              {newKeyBillingType === 'token' && (
-                <div>
-                  <label className="block text-xs font-bold text-[#1e1b2e] mb-1">
-                    Target Model Ecosystem (Enforced Scope)
-                  </label>
-                  <select
-                    value={newKeyModelScope}
-                    onChange={(e) => setNewKeyModelScope(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#ede8e1] text-xs font-medium text-[#1e1b2e] focus:outline-none focus:border-violet-600 bg-white"
-                  >
-                    <option value="claude">Claude Models Only (Sonnet 5.5, Opus 5.5, Haiku 5.5)</option>
-                    <option value="openai">OpenAI Models Only (GPT-4o, o1, o3-mini)</option>
-                    <option value="local">Local & Open-Weights Models (DeepSeek, Grok, Qwen, GLM)</option>
-                    <option value="all">Universal / All Models</option>
-                  </select>
-                  <p className="text-[11px] text-[#64607d] mt-1">
-                    Gateway strictly enforces this scope. Requests for unselected families are rejected with 403 Forbidden.
-                  </p>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#ede8e1]">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  disabled={creatingKey}
-                  className="px-4 py-2 rounded-full border border-[#ede8e1] text-xs font-semibold text-[#64607d] hover:bg-[#faf8f5] transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingKey}
-                  className="ui-button-primary text-xs px-5 py-2 font-bold shadow-xs cursor-pointer disabled:opacity-50"
-                >
-                  {creatingKey ? 'Creating Key...' : 'Generate API Key'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Self-service key generation modal intentionally removed for security */}
 
       {/* One-Time Secret Key Reveal Modal */}
       {revealedSecretModal && (
